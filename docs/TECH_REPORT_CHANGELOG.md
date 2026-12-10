@@ -133,8 +133,60 @@ Awalnya dibuat dalam 2 file, kemudian di-refactor menjadi arsitektur berlapis ya
 
 ---
 
-## 7. Status Verifikasi Akhir
+## 7. Rebranding **BitMotion** & Evolusi UI (*Modern Pixel Atelier*)
 
-- **Python Test Suite**: `PYTHONPATH=. python3 -m unittest discover -s tests -q` → **43 tests OK** (mencakup extraction, pose, rig, pixel_grid, skeletal, psd_importer, colab_bridge, sheet_slicer, API health/config/generate, SQLite persistence & migrasi, SHA-256 cache hit `call_count == 1`, dan local mirror `cost_usd == 0.0`).
+- **Identitas Aplikasi (`4352e01`, `e44068b`)**: Studio dinamai ulang menjadi **BitMotion** di seluruh UI, metadata Next.js, FastAPI, dan README, lengkap dengan logo pixel-art kustom transparan & favicon (`frontend/public/icon.png`).
+- **Modern Pixel Atelier (`40b7dd2`, `115dca3`, `51e7124`, `5fcbb83`, `c392bd8`)**:
+  - Memperbarui guideline desain ke arah *Modern Pixel Atelier* (border tegas taktil, piksel tajam, kartu history persegi lebih besar dengan *Picture-in-Picture* thumbnail karakter input).
+  - **Direct Blob Download**: Klik `spritesheet.png`, `spritesheet.json`, atau `preview.gif` langsung mengunduh file ke perangkat tanpa redirect halaman baru.
+  - **Fullscreen Sprite Preview**: Overlay layar penuh dengan kontrol keyboard dan zoom hingga `3x`.
+  - **Sequential Pixel Loader**: Animasi loading berurutan 1 hingga 8 blok biru saat generasi berjalan.
+
+---
+
+## 8. Multi-Frame (`8F` / `12F` / `16F`), Character Library & Batch Pack
+
+- **Configurable Grid (`11f6aaf`, `E11`)**: Mendukung `8F (4×2)`, `12F (4×3)`, dan `16F (4×4)` dalam **1 panggilan API** yang sama (biaya API tetap per gambar sheet).
+- **Dynamic Prompt Scaling (`ccb30ae`, `E20`)**:
+  - Frontend (`scalePromptToFrames` di `AnimationComposer.tsx`) dan Backend (`_adapt_action_for_frame_count` + `CRITICAL GRID COMPLETENESS` di `sheet_generator.py`) otomatis menskalakan referensi `8-frame` dan `Frame 1..8` menjadi `12-frame`/`16-frame` serta `Frame 1..12`/`Frame 1..16` agar AI tidak meninggalkan sel grid kosong.
+- **Persistent Character Library & 1-Click ZIP Export (`3a348df`, `E14`)**:
+  - Karakter referensi tersimpan permanen sehingga user dapat membuat paket animasi per karakter tanpa upload ulang, dan mengekspor seluruh animasi karakter tersebut dalam 1 file `.zip`.
+- **Starter Animation Pack (`2e4eded`, `dff077f`)**:
+  - Generator batch untuk paket siap pakai (*Idle, Walk, Jump, Punch, Block, Hurt*) dilengkapi **Cost Warning Modal** (total biaya eksplisit) dan **Duplicate Warning Modal** (penamaan otomatis `(2)` jika animasi serupa sudah ada).
+
+---
+
+## 9. Editing Pasca-Generasi Tanpa Biaya API (\$0.00)
+
+1. **Live Playback FPS Retiming (`9099756`)**: Endpoint `PATCH /api/history/{job_id}/fps` memperbarui metadata `spritesheet.json`, `preview.gif`, dan database SQLite secara lokal tanpa memanggil AI lagi.
+2. **In-Place Horizontal Flip (`c23581e`)**: Endpoint `POST /api/history/{job_id}/flip` membalik arah hadap seluruh frame sprite sheet yang sudah ada langsung di tempat (*in-place*) jika AI menghasilkan arah hadap yang keliru, tanpa membuat aset duplikat.
+
+---
+
+## 10. Penyempurnaan Algoritma *Local Sheet Slicer* (`E12`–`E20`)
+
+Serangkaian perbaikan pada `sprite_generator/sheet_slicer.py` untuk menangani edge-case gambar mentah dari model multimodal:
+- **`E12` — Cross-Cell VFX Bleed (`f85fbc0`)**: *Border component pruning*, gutter lebih lebar, dan isolasi prompt antar sel agar efek tebasan (*slash*) frame N tidak bocor ke frame N+1.
+- **`E13` — Uncut Wide VFX Ownership (`44a9ffd`)**: Kepemilikan komponen level baris (*row-level component ownership*) agar efek slash/trail yang lebar tetap utuh 100% dan tidak terpotong di batas sel.
+- **`E15` — Duplicate Character Filtering (`f0ef799`)**: Deteksi klaster tubuh karakter aktual per baris untuk mencegah dua karakter ikut terbawa dalam satu frame.
+- **`E18` — Fused Wide Character Chains (`da48a3f`)**: Memisahkan rantai karakter lebar yang saling menyatu di celah (*seam*) gutter sebelum ekstraksi.
+- **`E20` — Black Outer Border & Grid Line Stripping (`ccb30ae`)**: Menggunakan *inset border median* (`_detect_sheet_bg`) + `_strip_grid_lines()` agar sheet yang digambar AI dengan bingkai luar & garis grid hitam (seperti pada kasus `8066a1f580`) tidak disangka berlatar hitam dan menghasilkan frame kosong.
+
+---
+
+## 11. Playable 2D Pixel Sandbox Arena (`E16`–`E19`)
+
+Dibangun di `frontend/src/components/PixelSandbox.tsx` sebagai arena uji coba aset sprite sheet secara langsung di dalam game:
+- **Kontrol Player Lengkap**: Walk (`A/D`), Jump (`Space`), Attack (`J`), Kick (`U` dengan knockback besar), Defense/Block (`K`, bebas berbalik arah tanpa border box), Dash (`Shift/L` dengan *dodge i-frames*), serta mode **Fullscreen (`F` / `Esc`)** dan tombol **Start / Pause** sebelum pertarungan dimulai.
+- **Auto-Binding & Per-Slot Invert**: Pencocokan slot animasi otomatis berbasis regex ketat pada label/prompt per karakter aktif, plus tombol mirror/invert per slot.
+- **Enemy AI & Multi-Enemy Waves (`E17`, `E19`, `db1409d`)**: Mendukung 1–3 musuh (mis. Golem) dengan AI pengejaran/serangan, *cleave hits*, HP numerik, progresi Wave, serta state lengkap `hurt`, `victory`, dan `defeat` untuk player maupun musuh.
+- **Action-Lock Frame Scaling (`f69e524`)**: Menambahkan `overrideDuration` pada `drawSpriteActor()` (`effectiveFps = totalFrames / overrideDuration`) agar animasi `dash`, `attack`, `kick`, dan `hurt` berdurasi kunci pendek tetap memutar **100% seluruh frame (`8F`/`12F`/`16F`)** dari Frame 1 hingga Frame terakhir.
+
+---
+
+## 12. Status Verifikasi Terkini
+
+- **Python Test Suite**: `PYTHONPATH=. python3 -m unittest discover -s tests -q` → **49 tests OK** (mencakup seluruh modul inti, SQLite cache & migrasi, ZIP export, flip/fps endpoint, serta regresi `sheet_slicer` `E12`–`E20`).
 - **Next.js Production Build & TypeScript**: `cd frontend && npm run build` → **Compiled & TypeScript OK**.
-- **Next.js ESLint**: `cd frontend && npm run lint` → **0 errors**.
+- **Next.js ESLint**: `cd frontend && npm run lint` → **0 errors** (11 warnings `@next/next/no-img-element` yang disengaja untuk pixel art).
+- **Repositori GitHub**: Seluruh perubahan tercatat dan tersinkronisasi di `https://github.com/BangJhen/Sprite-Generator.git`.
