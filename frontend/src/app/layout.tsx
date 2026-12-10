@@ -21,9 +21,9 @@ const silkscreen = Silkscreen({
 });
 
 export const metadata: Metadata = {
-  title: "Sprite Studio — 2D Character to Sprite Sheet",
+  title: "BitMotion — 2D Sprite Sheet & Pixel Sandbox Studio",
   description:
-    "Modern Pixel Atelier studio for generating consistent 8-frame 2D game sprite sheets from a single character reference.",
+    "BitMotion: Modern Pixel Atelier studio for generating consistent 8/12/16-frame 2D game sprite sheets, character packages, and playtesting in a 2D pixel combat sandbox.",
 };
 
 export default function RootLayout({

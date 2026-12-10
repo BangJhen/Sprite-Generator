@@ -17,7 +17,7 @@ def create_app() -> FastAPI:
     output_dir = ensure_output_root()
     init_db()
 
-    application = FastAPI(title="Sprite Studio API", version="0.1.0")
+    application = FastAPI(title="BitMotion API", version="0.1.0")
     application.add_middleware(
         CORSMiddleware,
         allow_origins=ALLOWED_ORIGINS,

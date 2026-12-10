@@ -30,7 +30,7 @@ export function TopBar() {
           </div>
           <div className="flex items-baseline gap-2.5">
             <h1 className="font-pixel text-[14px] font-bold tracking-wide text-[var(--ink-primary)]">
-              SPRITE STUDIO
+              BITMOTION
             </h1>
             <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
               <button

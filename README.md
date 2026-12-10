@@ -1,4 +1,24 @@
-# Sprite Generator backend
+# BitMotion — 2D Sprite Sheet & Pixel Sandbox Studio
+
+**BitMotion** turns a single 2D / pixel-art character reference into game-ready sprite sheets (8, 12, or 16 frames), persistent character animation packages (`.zip`), and lets you playtest them immediately inside a 60fps 2D Pixel Combat Sandbox.
+
+## Quick Start (Full-Stack Studio)
+
+1. Copy `.env.example` to `.env` and set `TOGETHER_API_KEY`.
+2. Start the modular FastAPI backend (port `8000`):
+   ```bash
+   PYTHONPATH=. python3 -m uvicorn backend.main:app --reload --port 8000
+   ```
+3. Start the Next.js frontend (port `3000`):
+   ```bash
+   cd frontend && npm run dev
+   ```
+
+See [docs/ABLATION_STUDY.md](docs/ABLATION_STUDY.md), [docs/TECH_REPORT_CHANGELOG.md](docs/TECH_REPORT_CHANGELOG.md), and [docs/DESIGN_GUIDELINE.md](docs/DESIGN_GUIDELINE.md) for the full technical report log.
+
+---
+
+## Core Python Backend & CLI (Legacy / Research Modules)
 
 Python backend for a local, character-conditioned 2D sprite sheet generator. The first implemented stage extracts one character from a transparent image or a flat background. See [architecture](docs/ARCHITECTURE.md) for the pipeline and planned backend boundaries.
 
