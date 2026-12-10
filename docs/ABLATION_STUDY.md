@@ -28,6 +28,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E16** | **In-App Playable Verification** | Preview GIF statis saja vs **2D Pixel Sandbox Arena (Canvas 60fps: Walk/Jump/Attack/Defense + Dummy)** | Verifikasi real-time | `imageSmoothingEnabled=false` | Uji transisi state & *foot-grounding* nyata | **\$0.000** | Ditingkatkan di E17 |
 | **E17** | **Player vs Enemy AI Combat** | Training dummy pasif vs **Enemy AI Chasing & Attacking + HP Numerik + Hurt/Victory/Defeat** | Verifikasi multi-karakter | `imageSmoothingEnabled=false` | Uji penuh 8 state Player & 5 state Boss/Golem | **\$0.000** | **Aktif** |
 | **E18** | **Fused-Row Seam Pre-Split** | Connected component mentah vs **Pre-split 1px seam di `x_splits` untuk rantai komponen `> 1.35× cell_w`** | **1 karakter / frame** | **Utuh & simetris** | **0 frame kosong & 0 frame gabung saat tangan karakter lebar bersenggolan** | **\$0.000 overhead** | **Aktif** |
+| **E19** | **Multi-Enemy & Wave Arena** | 1v1 tunggal vs **Multi-Enemy (1–3 musuh) + Spacing Separation + Cleave Hit + Wave Progression** | Konsisten multi-aktor | `imageSmoothingEnabled=false` | Uji kerumunan musuh, knockback area, dan *Next Wave* | **\$0.000** | **Aktif** |
 
 ---
 
@@ -151,3 +152,6 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 - **Observasi Kegagalan**: Pada karakter boss bertubuh lebar seperti *Mossy Rune Rock Golem* (`d4e913ac78`, `f1f4fa308c`), ujung tangan antar-Golem pada baris ke-2 saling bersenggolan 1–2 piksel sehingga ke-4 Golem terdeteksi sebagai 1 *connected component* raksasa (`1256px`). Akibatnya, `max_area` terdistorsi oleh komponen gabungan 4× tersebut; 3 frame hanya berisi serpihan batu melayang sementara 1 frame menumpuk 3–4 Golem sekaligus.
 - **Intervensi**: Sebelum menghitung `body_candidates` di `_extract_row_frames_uncut()`, setiap komponen yang melebar lintas kolom (`comp_w > cell_w * 1.35`) dipecah terlebih dahulu tepat di garis *gutter* minimum (`x_splits`) dengan menghapus 1 piksel seam vertikal, lalu dilabel ulang.
 - **Hasil**: Re-slicing kedua job Golem (`f1f4fa308c` & `d4e913ac78`) menghasilkan 8 frame yang semuanya seragam (`307–324 px` lebar, `310–341 px` tinggi), tanpa frame kosong dan tanpa penumpukan Golem.
+
+### E19 — Multi-Enemy & Wave Combat Arena di Sandbox
+- **Peningkatan**: Menambahkan dukungan **1 hingga 3 musuh sekaligus** di arena (`enemies[]`) dengan *horizontal spacing separation* agar musuh tidak saling menumpuk, *cleave attack* Player (bisa mengenai beberapa musuh di depan sekaligus), serta sistem **Wave & Kills** (`W1 · 0 KO`, tombol **`Next Wave →`** setelah menang dengan bonus +35 HP Player dan musuh tambahan).

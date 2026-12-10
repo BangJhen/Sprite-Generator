@@ -197,6 +197,7 @@ export function PixelSandbox() {
   });
 
   const [rigTab, setRigTab] = useState<"player" | "enemy">("player");
+  const [enemyCount, setEnemyCount] = useState<1 | 2 | 3>(2);
   const [spriteScale, setSpriteScale] = useState<number>(1.15);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isStarted, setIsStarted] = useState<boolean>(false);
@@ -206,8 +207,12 @@ export function PixelSandbox() {
     frame: number;
     total: number;
     playerHp: number;
-    enemyHp: number;
-    enemyAction: EnemySlot;
+    enemyHpTotal: number;
+    enemyHpMax: number;
+    enemiesAlive: number;
+    enemiesTotal: number;
+    wave: number;
+    kills: number;
     outcome: "fighting" | "victory" | "defeat";
     hits: number;
   }>({
@@ -215,8 +220,12 @@ export function PixelSandbox() {
     frame: 1,
     total: 8,
     playerHp: PLAYER_MAX_HP,
-    enemyHp: ENEMY_MAX_HP,
-    enemyAction: "idle",
+    enemyHpTotal: ENEMY_MAX_HP * 2,
+    enemyHpMax: ENEMY_MAX_HP * 2,
+    enemiesAlive: 2,
+    enemiesTotal: 2,
+    wave: 1,
+    kills: 0,
     outcome: "fighting",
     hits: 0,
   });
@@ -305,6 +314,8 @@ export function PixelSandbox() {
   const flippedRef = useRef<Partial<Record<PlayerSlot, boolean>>>(slotFlipped);
   const enemyFlippedRef = useRef<Partial<Record<EnemySlot, boolean>>>(enemyFlipped);
   const hasEnemyActorRef = useRef<boolean>(enemyCharId !== "dummy");
+  const enemyCountRef = useRef<1 | 2 | 3>(enemyCount);
+  const nextWaveQueueRef = useRef<boolean>(false);
   const isStartedRef = useRef<boolean>(isStarted);
 
   useEffect(() => {
@@ -318,6 +329,11 @@ export function PixelSandbox() {
   useEffect(() => {
     enemyFlippedRef.current = enemyFlipped;
   }, [enemyFlipped]);
+
+  useEffect(() => {
+    enemyCountRef.current = enemyCount;
+    resetQueueRef.current = true;
+  }, [enemyCount]);
 
   useEffect(() => {
     isStartedRef.current = isStarted;
@@ -411,22 +427,53 @@ export function PixelSandbox() {
       flash: 0,
     };
 
-    const enemy = {
-      x: 630,
-      y: GROUND_Y,
-      vx: 0,
-      facing: -1 as 1 | -1,
-      hp: ENEMY_MAX_HP,
-      action: "idle" as EnemySlot,
-      animTime: 0,
-      attackLock: 0,
-      attackHasHit: false,
-      attackCooldown: 1.0,
-      hurtLock: 0,
-      flash: 0,
-      wobble: 0,
-      hits: 0,
+    interface EnemyEntity {
+      id: number;
+      x: number;
+      y: number;
+      vx: number;
+      facing: 1 | -1;
+      hp: number;
+      maxHp: number;
+      speed: number;
+      action: EnemySlot;
+      animTime: number;
+      attackLock: number;
+      attackHasHit: boolean;
+      attackCooldown: number;
+      hurtLock: number;
+      flash: number;
+      wobble: number;
+      hits: number;
+    }
+
+    const spawnEnemies = (count: number, waveNum: number): EnemyEntity[] => {
+      const spawns = [640, 725, 90];
+      const baseHp = ENEMY_MAX_HP + (waveNum - 1) * 20;
+      return Array.from({ length: count }).map((_, idx) => ({
+        id: idx,
+        x: spawns[idx % spawns.length],
+        y: GROUND_Y,
+        vx: 0,
+        facing: idx === 2 ? 1 : -1,
+        hp: baseHp,
+        maxHp: baseHp,
+        speed: 74 + (idx % 3) * 14,
+        action: "idle" as EnemySlot,
+        animTime: idx * 0.25,
+        attackLock: 0,
+        attackHasHit: false,
+        attackCooldown: 0.9 + idx * 0.45,
+        hurtLock: 0,
+        flash: 0,
+        wobble: 0,
+        hits: 0,
+      }));
     };
+
+    let wave = 1;
+    let totalKills = 0;
+    let enemies: EnemyEntity[] = spawnEnemies(enemyCountRef.current, wave);
 
     const clouds = [
       { x: 90, y: 58, w: 68 },
@@ -437,33 +484,31 @@ export function PixelSandbox() {
     const pops: DamagePop[] = [];
     let hudTick = 0;
 
-    const resetFight = () => {
-      player.x = 180;
+    const resetFight = (advanceWave = false) => {
+      if (advanceWave) {
+        wave += 1;
+        player.hp = Math.min(PLAYER_MAX_HP, player.hp + 35);
+      } else {
+        wave = 1;
+        totalKills = 0;
+        player.hp = PLAYER_MAX_HP;
+      }
+      player.x = 260;
       player.y = GROUND_Y;
       player.vx = 0;
       player.vy = 0;
       player.facing = 1;
       player.grounded = true;
-      player.hp = PLAYER_MAX_HP;
       player.action = "idle";
       player.animTime = 0;
       player.attackLock = 0;
       player.hurtLock = 0;
       player.flash = 0;
 
-      enemy.x = 630;
-      enemy.y = GROUND_Y;
-      enemy.vx = 0;
-      enemy.facing = -1;
-      enemy.hp = ENEMY_MAX_HP;
-      enemy.action = "idle";
-      enemy.animTime = 0;
-      enemy.attackLock = 0;
-      enemy.attackCooldown = 0.9;
-      enemy.hurtLock = 0;
-      enemy.flash = 0;
-      enemy.wobble = 0;
-      enemy.hits = 0;
+      const count = advanceWave
+        ? Math.min(3, Math.max(enemyCountRef.current, wave))
+        : enemyCountRef.current;
+      enemies = spawnEnemies(count, wave);
 
       particles.length = 0;
       pops.length = 0;
@@ -581,8 +626,10 @@ export function PixelSandbox() {
     };
 
     const drawDummy = () => {
-      const wobbleX = enemy.wobble > 0 ? Math.round(Math.sin(enemy.wobble * 48) * 5) : 0;
-      const dx = enemy.x + wobbleX;
+      const target = enemies[0];
+      if (!target) return;
+      const wobbleX = target.wobble > 0 ? Math.round(Math.sin(target.wobble * 48) * 5) : 0;
+      const dx = target.x + wobbleX;
       const dy = GROUND_Y;
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 5, dy - 62, 10, 62);
@@ -594,9 +641,9 @@ export function PixelSandbox() {
       ctx.fillRect(dx - 18, dy - 42, 36, 4);
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 14, dy - 56, 28, 34);
-      ctx.fillStyle = enemy.flash > 0 ? "#ffffff" : "#f59e0b";
+      ctx.fillStyle = target.flash > 0 ? "#ffffff" : "#f59e0b";
       ctx.fillRect(dx - 12, dy - 54, 24, 30);
-      if (enemy.flash <= 0) {
+      if (target.flash <= 0) {
         ctx.fillStyle = "#ef4444";
         ctx.fillRect(dx - 6, dy - 46, 12, 12);
         ctx.fillStyle = "#ffffff";
@@ -604,7 +651,7 @@ export function PixelSandbox() {
       }
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 10, dy - 72, 20, 16);
-      ctx.fillStyle = enemy.flash > 0 ? "#ffffff" : "#fde68a";
+      ctx.fillStyle = target.flash > 0 ? "#ffffff" : "#fde68a";
       ctx.fillRect(dx - 8, dy - 70, 16, 12);
     };
 
@@ -677,7 +724,11 @@ export function PixelSandbox() {
 
       if (resetQueueRef.current) {
         resetQueueRef.current = false;
-        resetFight();
+        resetFight(false);
+      }
+      if (nextWaveQueueRef.current) {
+        nextWaveQueueRef.current = false;
+        resetFight(true);
       }
 
       const keys = keysRef.current;
@@ -693,236 +744,259 @@ export function PixelSandbox() {
       }
 
       const enemyIsActor = hasEnemyActorRef.current;
-      const enemyAlive = !enemyIsActor || enemy.hp > 0;
+      const aliveEnemies = enemies.filter((e) => e.hp > 0);
+      const anyEnemyAlive = !enemyIsActor || aliveEnemies.length > 0;
       const playerAlive = player.hp > 0;
       const fightStarted = isStartedRef.current;
 
-      if (enemy.flash > 0) enemy.flash = Math.max(0, enemy.flash - dt);
-      if (enemy.wobble > 0) enemy.wobble = Math.max(0, enemy.wobble - dt);
+      for (const en of enemies) {
+        if (en.flash > 0) en.flash = Math.max(0, en.flash - dt);
+        if (en.wobble > 0) en.wobble = Math.max(0, en.wobble - dt);
+      }
       if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
 
       if (!fightStarted) {
         player.vx = 0;
-        enemy.vx = 0;
         if (player.action !== "idle") {
           player.action = "idle";
           player.animTime = 0;
         }
-        if (enemy.action !== "idle") {
-          enemy.action = "idle";
-          enemy.animTime = 0;
+        player.animTime += dt;
+        for (const en of enemies) {
+          en.vx = 0;
+          if (en.action !== "idle") {
+            en.action = "idle";
+            en.animTime = 0;
+          }
+          if (enemyIsActor) en.animTime += dt;
+        }
+      } else {
+        // --- PLAYER UPDATE ---
+        if (!playerAlive) {
+          player.vx *= 0.78;
+          if (player.action !== "defeat") {
+            player.action = "defeat";
+            player.animTime = 0;
+          }
+        } else if (!anyEnemyAlive && enemyIsActor) {
+          player.vx *= 0.78;
+          if (player.action !== "victory") {
+            player.action = "victory";
+            player.animTime = 0;
+          }
+        } else if (player.hurtLock > 0) {
+          player.hurtLock = Math.max(0, player.hurtLock - dt);
+          player.vx *= 0.85;
+          if (player.action !== "hurt") {
+            player.action = "hurt";
+            player.animTime = 0;
+          }
+        } else if (player.attackLock > 0) {
+          player.attackLock = Math.max(0, player.attackLock - dt);
+          player.vx *= 0.82;
+          if (!player.attackHasHit && player.attackLock < 0.48) {
+            let hitAny = false;
+            for (const en of enemies) {
+              if (enemyIsActor && en.hp <= 0) continue;
+              const dist = Math.abs(player.x - en.x);
+              const facingEnemy = (en.x - player.x) * player.facing >= -24;
+              if (dist < 126 && facingEnemy) {
+                hitAny = true;
+                en.hits += 1;
+                const isCrit = en.hits % 3 === 0;
+                const dmg = isCrit ? 28 : 15;
+                en.flash = 0.14;
+                en.wobble = 0.35;
+                if (enemyIsActor) {
+                  en.hp = Math.max(0, en.hp - dmg);
+                  en.vx = player.facing * 95;
+                  if (en.hp <= 0) {
+                    totalKills += 1;
+                    en.action = "defeat";
+                    en.animTime = 0;
+                  } else {
+                    en.hurtLock = 0.36;
+                    en.action = "hurt";
+                    en.animTime = 0;
+                  }
+                }
+                spawnHitFx(
+                  en.x,
+                  en.y - 46,
+                  isCrit ? `CRIT -${dmg}` : `-${dmg}`,
+                  isCrit ? "#f59e0b" : "#ef4444",
+                  isCrit ? ["#facc15", "#fb923c", "#ffffff"] : ["#38bdf8", "#34d399", "#ffffff"]
+                );
+              }
+            }
+            if (hitAny) {
+              player.attackHasHit = true;
+            }
+          }
+        } else if (wantAttack) {
+          triggerPlayerAttack();
+        } else if (wantDefend && player.grounded) {
+          player.vx *= 0.72;
+          if (moveLeft && !moveRight) player.facing = -1;
+          else if (moveRight && !moveLeft) player.facing = 1;
+          if (player.action !== "defense") {
+            player.action = "defense";
+            player.animTime = 0;
+          }
+        } else {
+          const speed = 235;
+          if (moveLeft && !moveRight) {
+            player.vx = -speed;
+            player.facing = -1;
+          } else if (moveRight && !moveLeft) {
+            player.vx = speed;
+            player.facing = 1;
+          } else {
+            player.vx *= 0.72;
+            if (Math.abs(player.vx) < 4) player.vx = 0;
+          }
+
+          if (wantJump && player.grounded) {
+            player.vy = -510;
+            player.grounded = false;
+            player.action = "jump";
+            player.animTime = 0;
+          }
+
+          const nextAction: PlayerSlot = !player.grounded
+            ? "jump"
+            : Math.abs(player.vx) > 15
+              ? "walk"
+              : "idle";
+          if (player.action !== nextAction) {
+            player.action = nextAction;
+            player.animTime = 0;
+          }
+        }
+
+        // Player physics + platform collision
+        const prevY = player.y;
+        player.x = Math.max(38, Math.min(WORLD_W - 38, player.x + player.vx * dt));
+        player.vy += 1280 * dt;
+        player.y += player.vy * dt;
+        player.grounded = false;
+
+        if (player.vy >= 0) {
+          for (const p of PLATFORMS) {
+            if (
+              player.x >= p.x - 10 &&
+              player.x <= p.x + p.w + 10 &&
+              prevY <= p.y + 4 &&
+              player.y >= p.y
+            ) {
+              player.y = p.y;
+              player.vy = 0;
+              player.grounded = true;
+              break;
+            }
+          }
+        }
+        if (player.y >= GROUND_Y) {
+          player.y = GROUND_Y;
+          player.vy = 0;
+          player.grounded = true;
         }
         player.animTime += dt;
-        if (enemyIsActor) enemy.animTime += dt;
-      } else {
-      // --- PLAYER UPDATE ---
-      if (!playerAlive) {
-        player.vx *= 0.78;
-        if (player.action !== "defeat") {
-          player.action = "defeat";
-          player.animTime = 0;
-        }
-      } else if (!enemyAlive && enemyIsActor) {
-        player.vx *= 0.78;
-        if (player.action !== "victory") {
-          player.action = "victory";
-          player.animTime = 0;
-        }
-      } else if (player.hurtLock > 0) {
-        player.hurtLock = Math.max(0, player.hurtLock - dt);
-        player.vx *= 0.85;
-        if (player.action !== "hurt") {
-          player.action = "hurt";
-          player.animTime = 0;
-        }
-      } else if (player.attackLock > 0) {
-        player.attackLock = Math.max(0, player.attackLock - dt);
-        player.vx *= 0.82;
-        if (!player.attackHasHit && player.attackLock < 0.48) {
-          const dist = Math.abs(player.x - enemy.x);
-          const facingEnemy = (enemy.x - player.x) * player.facing >= -24;
-          if (dist < 120 && facingEnemy && enemyAlive) {
-            player.attackHasHit = true;
-            enemy.hits += 1;
-            const isCrit = enemy.hits % 3 === 0;
-            const dmg = isCrit ? 28 : 15;
-            enemy.flash = 0.14;
-            enemy.wobble = 0.35;
-            if (enemyIsActor) {
-              enemy.hp = Math.max(0, enemy.hp - dmg);
-              enemy.vx = player.facing * 95;
-              if (enemy.hp <= 0) {
-                enemy.action = "defeat";
-                enemy.animTime = 0;
+
+        // --- MULTI-ENEMY AI UPDATE ---
+        if (enemyIsActor) {
+          for (let i = 0; i < enemies.length; i++) {
+            const en = enemies[i];
+            if (en.hp <= 0) {
+              en.vx *= 0.75;
+              if (en.action !== "defeat") {
+                en.action = "defeat";
+                en.animTime = 0;
+              }
+            } else if (!playerAlive) {
+              en.vx = 0;
+              if (en.action !== "victory") {
+                en.action = "victory";
+                en.animTime = 0;
+              }
+            } else if (en.hurtLock > 0) {
+              en.hurtLock = Math.max(0, en.hurtLock - dt);
+              en.vx *= 0.82;
+              if (en.action !== "hurt") {
+                en.action = "hurt";
+                en.animTime = 0;
+              }
+            } else if (en.attackLock > 0) {
+              en.attackLock = Math.max(0, en.attackLock - dt);
+              en.vx *= 0.78;
+              if (!en.attackHasHit && en.attackLock < 0.36) {
+                en.attackHasHit = true;
+                const dist = Math.abs(player.x - en.x);
+                const playerSameHeight = Math.abs(player.y - GROUND_Y) < 42;
+                if (dist < 118 && playerSameHeight) {
+                  const isGuarding = player.action === "defense";
+                  const dmg = isGuarding ? 3 : 15;
+                  player.hp = Math.max(0, player.hp - dmg);
+                  player.flash = 0.14;
+                  player.vx = en.facing * (isGuarding ? 55 : 135);
+                  if (!isGuarding && player.hp > 0) {
+                    player.hurtLock = 0.34;
+                    player.action = "hurt";
+                    player.animTime = 0;
+                  }
+                  spawnHitFx(
+                    player.x,
+                    player.y - 44,
+                    isGuarding ? `BLOCK -${dmg}` : `-${dmg}`,
+                    isGuarding ? "#38bdf8" : "#ef4444",
+                    isGuarding ? ["#38bdf8", "#93c5fd", "#ffffff"] : ["#ef4444", "#fb923c", "#ffffff"]
+                  );
+                }
+              }
+            } else {
+              if (en.attackCooldown > 0) {
+                en.attackCooldown = Math.max(0, en.attackCooldown - dt);
+              }
+              const dx = player.x - en.x;
+              const absDx = Math.abs(dx);
+              en.facing = dx >= 0 ? 1 : -1;
+
+              if (absDx <= 96 && en.attackCooldown <= 0) {
+                const clip = enemyClipsRef.current.attack ?? enemyClipsRef.current.idle;
+                const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.65;
+                en.action = "attack";
+                en.animTime = 0;
+                en.attackLock = Math.max(0.55, Math.min(1.0, dur));
+                en.attackCooldown = 1.55 + (i % 2) * 0.35;
+                en.attackHasHit = false;
+                en.vx = 0;
+              } else if (absDx > 84) {
+                en.vx = en.facing * en.speed;
+                // Gentle separation so multiple enemies don't stack identically on 1 pixel
+                for (let j = 0; j < enemies.length; j++) {
+                  if (i === j || enemies[j].hp <= 0) continue;
+                  const gap = en.x - enemies[j].x;
+                  if (Math.abs(gap) < 54) {
+                    en.vx += (gap >= 0 ? 1 : -1) * 48;
+                  }
+                }
+                if (en.action !== "walk") {
+                  en.action = "walk";
+                  en.animTime = 0;
+                }
               } else {
-                enemy.hurtLock = 0.38;
-                enemy.action = "hurt";
-                enemy.animTime = 0;
+                en.vx = 0;
+                if (en.action !== "idle") {
+                  en.action = "idle";
+                  en.animTime = 0;
+                }
               }
             }
-            spawnHitFx(
-              enemy.x,
-              enemy.y - 46,
-              isCrit ? `CRIT -${dmg}` : `-${dmg}`,
-              isCrit ? "#f59e0b" : "#ef4444",
-              isCrit ? ["#facc15", "#fb923c", "#ffffff"] : ["#38bdf8", "#34d399", "#ffffff"]
-            );
+
+            en.x = Math.max(48, Math.min(WORLD_W - 48, en.x + en.vx * dt));
+            en.animTime += dt;
           }
         }
-      } else if (wantAttack) {
-        triggerPlayerAttack();
-      } else if (wantDefend && player.grounded) {
-        player.vx *= 0.72;
-        if (moveLeft && !moveRight) player.facing = -1;
-        else if (moveRight && !moveLeft) player.facing = 1;
-        if (player.action !== "defense") {
-          player.action = "defense";
-          player.animTime = 0;
-        }
-      } else {
-        const speed = 235;
-        if (moveLeft && !moveRight) {
-          player.vx = -speed;
-          player.facing = -1;
-        } else if (moveRight && !moveLeft) {
-          player.vx = speed;
-          player.facing = 1;
-        } else {
-          player.vx *= 0.72;
-          if (Math.abs(player.vx) < 4) player.vx = 0;
-        }
-
-        if (wantJump && player.grounded) {
-          player.vy = -510;
-          player.grounded = false;
-          player.action = "jump";
-          player.animTime = 0;
-        }
-
-        const nextAction: PlayerSlot = !player.grounded
-          ? "jump"
-          : Math.abs(player.vx) > 15
-            ? "walk"
-            : "idle";
-        if (player.action !== nextAction) {
-          player.action = nextAction;
-          player.animTime = 0;
-        }
-      }
-
-      // Player physics + platform collision
-      const prevY = player.y;
-      player.x = Math.max(38, Math.min(WORLD_W - 38, player.x + player.vx * dt));
-      player.vy += 1280 * dt;
-      player.y += player.vy * dt;
-      player.grounded = false;
-
-      if (player.vy >= 0) {
-        for (const p of PLATFORMS) {
-          if (
-            player.x >= p.x - 10 &&
-            player.x <= p.x + p.w + 10 &&
-            prevY <= p.y + 4 &&
-            player.y >= p.y
-          ) {
-            player.y = p.y;
-            player.vy = 0;
-            player.grounded = true;
-            break;
-          }
-        }
-      }
-      if (player.y >= GROUND_Y) {
-        player.y = GROUND_Y;
-        player.vy = 0;
-        player.grounded = true;
-      }
-      player.animTime += dt;
-
-      // --- ENEMY AI UPDATE (Golem / Boss) ---
-      if (enemyIsActor) {
-        if (enemy.hp <= 0) {
-          enemy.vx *= 0.75;
-          if (enemy.action !== "defeat") {
-            enemy.action = "defeat";
-            enemy.animTime = 0;
-          }
-        } else if (!playerAlive) {
-          enemy.vx = 0;
-          if (enemy.action !== "victory") {
-            enemy.action = "victory";
-            enemy.animTime = 0;
-          }
-        } else if (enemy.hurtLock > 0) {
-          enemy.hurtLock = Math.max(0, enemy.hurtLock - dt);
-          enemy.vx *= 0.82;
-          if (enemy.action !== "hurt") {
-            enemy.action = "hurt";
-            enemy.animTime = 0;
-          }
-        } else if (enemy.attackLock > 0) {
-          enemy.attackLock = Math.max(0, enemy.attackLock - dt);
-          enemy.vx *= 0.78;
-          // Enemy deals hit mid-swing
-          if (!enemy.attackHasHit && enemy.attackLock < 0.36) {
-            enemy.attackHasHit = true;
-            const dist = Math.abs(player.x - enemy.x);
-            const playerSameHeight = Math.abs(player.y - GROUND_Y) < 42;
-            if (dist < 118 && playerSameHeight) {
-              const isGuarding = player.action === "defense";
-              const dmg = isGuarding ? 3 : 18;
-              player.hp = Math.max(0, player.hp - dmg);
-              player.flash = 0.14;
-              player.vx = enemy.facing * (isGuarding ? 55 : 140);
-              if (!isGuarding && player.hp > 0) {
-                player.hurtLock = 0.36;
-                player.action = "hurt";
-                player.animTime = 0;
-              }
-              spawnHitFx(
-                player.x,
-                player.y - 44,
-                isGuarding ? `BLOCK -${dmg}` : `-${dmg}`,
-                isGuarding ? "#38bdf8" : "#ef4444",
-                isGuarding ? ["#38bdf8", "#93c5fd", "#ffffff"] : ["#ef4444", "#fb923c", "#ffffff"]
-              );
-            }
-          }
-        } else {
-          if (enemy.attackCooldown > 0) {
-            enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
-          }
-          const dx = player.x - enemy.x;
-          const absDx = Math.abs(dx);
-          enemy.facing = dx >= 0 ? 1 : -1;
-
-          if (absDx <= 96 && enemy.attackCooldown <= 0) {
-            const clip = enemyClipsRef.current.attack ?? enemyClipsRef.current.idle;
-            const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.65;
-            enemy.action = "attack";
-            enemy.animTime = 0;
-            enemy.attackLock = Math.max(0.55, Math.min(1.0, dur));
-            enemy.attackCooldown = 1.45;
-            enemy.attackHasHit = false;
-            enemy.vx = 0;
-          } else if (absDx > 86) {
-            enemy.vx = enemy.facing * 82;
-            if (enemy.action !== "walk") {
-              enemy.action = "walk";
-              enemy.animTime = 0;
-            }
-          } else {
-            enemy.vx = 0;
-            if (enemy.action !== "idle") {
-              enemy.action = "idle";
-              enemy.animTime = 0;
-            }
-          }
-        }
-
-        enemy.x = Math.max(48, Math.min(WORLD_W - 48, enemy.x + enemy.vx * dt));
-        enemy.animTime += dt;
-      }
       }
 
       // --- RENDER WORLD & ACTORS ---
@@ -930,24 +1004,26 @@ export function PixelSandbox() {
       drawPixelWorld(dt);
 
       if (enemyIsActor) {
-        const eClip =
-          enemyClipsRef.current[enemy.action] ??
-          enemyClipsRef.current.walk ??
-          enemyClipsRef.current.idle ??
-          Object.values(enemyClipsRef.current)[0];
-        drawSpriteActor(
-          enemy.x,
-          enemy.y,
-          enemy.facing,
-          eClip,
-          enemy.animTime,
-          enemy.action === "attack" || enemy.action === "defeat" || enemy.action === "hurt",
-          Boolean(enemyFlippedRef.current[enemy.action]),
-          1.25,
-          enemy.hp,
-          ENEMY_MAX_HP,
-          "#ef4444"
-        );
+        for (const en of enemies) {
+          const eClip =
+            enemyClipsRef.current[en.action] ??
+            enemyClipsRef.current.walk ??
+            enemyClipsRef.current.idle ??
+            Object.values(enemyClipsRef.current)[0];
+          drawSpriteActor(
+            en.x,
+            en.y,
+            en.facing,
+            eClip,
+            en.animTime,
+            en.action === "attack" || en.action === "defeat" || en.action === "hurt",
+            Boolean(enemyFlippedRef.current[en.action]),
+            1.22,
+            en.hp,
+            en.maxHp,
+            "#ef4444"
+          );
+        }
       } else {
         drawDummy();
       }
@@ -1005,40 +1081,53 @@ export function PixelSandbox() {
       // Victory / Defeat Arcade Banner Overlay
       const outcome: "fighting" | "victory" | "defeat" = !playerAlive
         ? "defeat"
-        : enemyIsActor && !enemyAlive
+        : enemyIsActor && !anyEnemyAlive
           ? "victory"
           : "fighting";
 
       if (outcome !== "fighting") {
-        ctx.fillStyle = "rgba(24, 24, 27, 0.72)";
-        ctx.fillRect(WORLD_W / 2 - 190, 82, 380, 68);
+        ctx.fillStyle = "rgba(24, 24, 27, 0.78)";
+        ctx.fillRect(WORLD_W / 2 - 195, 76, 390, 74);
         ctx.strokeStyle = outcome === "victory" ? "#22c55e" : "#ef4444";
         ctx.lineWidth = 3;
-        ctx.strokeRect(WORLD_W / 2 - 190, 82, 380, 68);
-        ctx.font = "bold 24px monospace";
+        ctx.strokeRect(WORLD_W / 2 - 195, 76, 390, 74);
+        ctx.font = "bold 22px monospace";
         ctx.fillStyle = outcome === "victory" ? "#4ade80" : "#f87171";
         ctx.fillText(
-          outcome === "victory" ? "VICTORY!" : "DEFEAT!",
+          outcome === "victory" ? `WAVE ${wave} CLEAR!` : "DEFEAT!",
           WORLD_W / 2,
-          114
+          108
         );
         ctx.font = "bold 12px monospace";
         ctx.fillStyle = "#ffffff";
-        ctx.fillText("Press R or click Reset Fight", WORLD_W / 2, 136);
+        ctx.fillText(
+          outcome === "victory"
+            ? "Click Next Wave above or press R to reset"
+            : "Press R or click Reset to try again",
+          WORLD_W / 2,
+          132
+        );
       }
 
       hudTick += dt;
       if (hudTick > 0.08) {
         hudTick = 0;
+        const hpSum = enemies.reduce((acc, e) => acc + e.hp, 0);
+        const hpMaxSum = enemies.reduce((acc, e) => acc + e.maxHp, 0);
+        const hitSum = enemies.reduce((acc, e) => acc + e.hits, 0);
         setHudState({
           action: player.action,
           frame: pFrameInfo.idx + 1,
           total: pFrameInfo.total,
           playerHp: player.hp,
-          enemyHp: enemy.hp,
-          enemyAction: enemy.action,
+          enemyHpTotal: hpSum,
+          enemyHpMax: Math.max(1, hpMaxSum),
+          enemiesAlive: enemies.filter((e) => e.hp > 0).length,
+          enemiesTotal: enemies.length,
+          wave,
+          kills: totalKills,
           outcome,
-          hits: enemy.hits,
+          hits: hitSum,
         });
       }
 
@@ -1089,18 +1178,25 @@ export function PixelSandbox() {
             </div>
 
             {enemyCharId !== "dummy" ? (
-              <div className="flex items-center gap-1.5">
-                <span className="font-pixel rounded-[3px] bg-[#dc2626] px-1.5 py-0.5 text-[9px] text-white">
-                  {enemyCharObj?.name.slice(0, 8).toUpperCase() ?? "ENEMY"}
-                </span>
-                <div className="h-2.5 w-24 overflow-hidden rounded-[2px] border border-[#18181b] bg-[#eceae2]">
-                  <div
-                    className="h-full bg-[#ef4444] transition-all"
-                    style={{ width: `${Math.max(0, (hudState.enemyHp / ENEMY_MAX_HP) * 100)}%` }}
-                  />
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-pixel rounded-[3px] bg-[#dc2626] px-1.5 py-0.5 text-[9px] text-white">
+                    {enemyCharObj?.name.slice(0, 6).toUpperCase() ?? "ENEMY"} ×{hudState.enemiesAlive}
+                  </span>
+                  <div className="h-2.5 w-24 overflow-hidden rounded-[2px] border border-[#18181b] bg-[#eceae2]">
+                    <div
+                      className="h-full bg-[#ef4444] transition-all"
+                      style={{
+                        width: `${Math.max(0, (hudState.enemyHpTotal / hudState.enemyHpMax) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="font-mono text-[11.5px] font-semibold text-[#18181b]">
+                    {hudState.enemyHpTotal}/{hudState.enemyHpMax}
+                  </span>
                 </div>
-                <span className="font-mono text-[11.5px] font-semibold text-[#18181b]">
-                  {hudState.enemyHp}/{ENEMY_MAX_HP}
+                <span className="font-pixel rounded-[3px] border border-[#18181b] bg-[#eceae2] px-1.5 py-0.5 text-[9px] text-[#18181b]">
+                  W{hudState.wave} · {hudState.kills} KO
                 </span>
               </div>
             ) : (
@@ -1123,6 +1219,18 @@ export function PixelSandbox() {
                 className="w-16 accent-[var(--accent-primary)]"
               />
             </label>
+            {hudState.outcome === "victory" && enemyCharId !== "dummy" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  nextWaveQueueRef.current = true;
+                  setIsStarted(true);
+                }}
+                className="rounded border-[1.5px] border-[#18181b] bg-[#2563eb] px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white hover:bg-[#1d4ed8]"
+              >
+                Next Wave →
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setIsStarted((prev) => !prev)}
@@ -1399,7 +1507,33 @@ export function PixelSandbox() {
             </div>
 
             {enemyCharId !== "dummy" ? (
-              <div className="flex flex-col gap-2">
+              <>
+                <div>
+                  <span className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]">
+                    Enemies in arena
+                  </span>
+                  <div className="grid grid-cols-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+                    {([1, 2, 3] as const).map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => {
+                          setEnemyCount(cnt);
+                          setIsStarted(false);
+                        }}
+                        className={`rounded-[4px] py-1 font-mono text-[11.5px] font-semibold ${
+                          enemyCount === cnt
+                            ? "border border-[#18181b] bg-white text-[#18181b]"
+                            : "text-[var(--ink-secondary)]"
+                        }`}
+                      >
+                        {cnt} {cnt === 1 ? "Enemy" : "Enemies"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
                 {ENEMY_SLOTS.map((slot) => (
                   <div key={slot.id}>
                     <label
@@ -1447,6 +1581,7 @@ export function PixelSandbox() {
                   </div>
                 ))}
               </div>
+              </>
             ) : (
               <p className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-[11.5px] text-[var(--ink-secondary)]">
                 Select a saved enemy character (like Mossy Rune Rock Golem) above to enable Enemy AI walking, attacking, hurt, and defeat!
