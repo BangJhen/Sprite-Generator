@@ -113,11 +113,27 @@ def _extract_row_frames_uncut(
 
     alpha = row_arr[:, :, 3] > 16
     h, w = alpha.shape
-    components = _label_components(alpha)
-    if not components:
+    cell_w = w / max(1, cols)
+
+    # 0. Pre-split any fused wide chain (e.g., wide characters whose hands barely touch across gutters)
+    raw_components = _label_components(alpha)
+    if not raw_components:
         return [Image.new("RGBA", (16, 16), (0, 0, 0, 0)) for _ in range(cols)]
 
-    cell_w = w / max(1, cols)
+    split_alpha = alpha.copy()
+    has_fused_split = False
+    for comp in raw_components:
+        min_x, _min_y, max_x, _max_y = comp["bbox"]
+        if (max_x - min_x) > cell_w * 1.35:
+            # Erase a 1-px vertical seam at interior x_splits inside this fused component
+            for sx in x_splits[1:-1]:
+                if min_x + 4 < sx < max_x - 4:
+                    split_alpha[:, sx] = False
+                    has_fused_split = True
+
+    components = _label_components(split_alpha) if has_fused_split else raw_components
+    if not components:
+        return [Image.new("RGBA", (16, 16), (0, 0, 0, 0)) for _ in range(cols)]
 
     # 1. Identify primary character body clusters (tall & large components, excluding floating VFX blasts)
     max_area = max(c["area"] for c in components)

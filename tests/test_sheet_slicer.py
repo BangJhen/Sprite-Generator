@@ -13,6 +13,25 @@ from sprite_generator.sheet_slicer import _extract_row_frames_uncut, _remove_bor
 
 
 class SheetSlicerTests(unittest.TestCase):
+    def test_fused_wide_characters_touching_across_gutters_split_cleanly(self) -> None:
+        # 4 wide golems in a 400x100 row whose hands touch by 2px across x=100, 200, 300
+        row = Image.new("RGB", (400, 100), (255, 255, 255))
+        d = ImageDraw.Draw(row)
+        for c in range(4):
+            cx = c * 100 + 50
+            d.rectangle((cx - 46, 15, cx + 46, 90), fill=(70, 90, 80))
+        # Touching 2px hand bridges between column 0-1, 1-2, 2-3
+        d.rectangle((95, 50, 105, 55), fill=(70, 90, 80))
+        d.rectangle((195, 50, 205, 55), fill=(70, 90, 80))
+        d.rectangle((295, 50, 305, 55), fill=(70, 90, 80))
+
+        frames = _extract_row_frames_uncut(row.convert("RGBA"), cols=4, bg_tolerance=28)
+        self.assertEqual(len(frames), 4)
+        for fr in frames:
+            # Every single frame must be ~92-99px wide (1 character), never empty and never 4x merged
+            self.assertGreaterEqual(fr.width, 85)
+            self.assertLessEqual(fr.width, 105)
+
     def test_row_with_extra_ai_character_never_merges_two_characters_into_one_frame(self) -> None:
         # AI accidentally drew 5 characters in a 4-column row (400x100)
         row = Image.new("RGB", (400, 100), (255, 255, 255))

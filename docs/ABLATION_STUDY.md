@@ -27,6 +27,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E15** | **Extra-Character Row Guard** | Fixed `cols` bucket vs **Body-Cluster-First Detection (`area >= 30%`, `height >= 68%`) + Even Sampling** | **1 karakter / frame** | **Tajam & bersih** | **Mencegah 2 karakter gabung di 1 frame + VFX utuh** | **\$0.000 overhead** | **Aktif** |
 | **E16** | **In-App Playable Verification** | Preview GIF statis saja vs **2D Pixel Sandbox Arena (Canvas 60fps: Walk/Jump/Attack/Defense + Dummy)** | Verifikasi real-time | `imageSmoothingEnabled=false` | Uji transisi state & *foot-grounding* nyata | **\$0.000** | Ditingkatkan di E17 |
 | **E17** | **Player vs Enemy AI Combat** | Training dummy pasif vs **Enemy AI Chasing & Attacking + HP Numerik + Hurt/Victory/Defeat** | Verifikasi multi-karakter | `imageSmoothingEnabled=false` | Uji penuh 8 state Player & 5 state Boss/Golem | **\$0.000** | **Aktif** |
+| **E18** | **Fused-Row Seam Pre-Split** | Connected component mentah vs **Pre-split 1px seam di `x_splits` untuk rantai komponen `> 1.35× cell_w`** | **1 karakter / frame** | **Utuh & simetris** | **0 frame kosong & 0 frame gabung saat tangan karakter lebar bersenggolan** | **\$0.000 overhead** | **Aktif** |
 
 ---
 
@@ -145,3 +146,8 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   1. **Enemy AI State Machine**: Enemy otomatis melacak posisi Player, berjalan mendekat (`walk`), membalik arah otomatis, dan melancarkan serangan (`attack`) saat masuk jangkauan (`96px`) dengan cooldown yang adil.
   2. **Numeric Health & Block Mitigation**: Player (`100/100 HP`) dan Enemy (`150/150 HP`) masing-masing memiliki bar HP mengambang + HUD numerik di atas arena. Menahan `K` (*Defense*) saat Enemy menyerang mengurangi damage dari `-18` menjadi `-3 BLOCKED`.
   3. **Full Combat Lifecycle**: Mendukung 8 slot animasi Player (`Idle`, `Walk`, `Jump`, `Attack`, `Defense`, `Hurt`, `Victory`, `Defeat`) dan 5 slot Enemy (`Idle`, `Walk`, `Attack`, `Hurt`, `Defeat`) dengan banner arcade `VICTORY!` / `DEFEAT!` dan reset instan (`R`).
+
+### E18 — Ablasi Pemisahan Rantai Karakter Lebar (*Fused-Row Seam Pre-Split*)
+- **Observasi Kegagalan**: Pada karakter boss bertubuh lebar seperti *Mossy Rune Rock Golem* (`d4e913ac78`, `f1f4fa308c`), ujung tangan antar-Golem pada baris ke-2 saling bersenggolan 1–2 piksel sehingga ke-4 Golem terdeteksi sebagai 1 *connected component* raksasa (`1256px`). Akibatnya, `max_area` terdistorsi oleh komponen gabungan 4× tersebut; 3 frame hanya berisi serpihan batu melayang sementara 1 frame menumpuk 3–4 Golem sekaligus.
+- **Intervensi**: Sebelum menghitung `body_candidates` di `_extract_row_frames_uncut()`, setiap komponen yang melebar lintas kolom (`comp_w > cell_w * 1.35`) dipecah terlebih dahulu tepat di garis *gutter* minimum (`x_splits`) dengan menghapus 1 piksel seam vertikal, lalu dilabel ulang.
+- **Hasil**: Re-slicing kedua job Golem (`f1f4fa308c` & `d4e913ac78`) menghasilkan 8 frame yang semuanya seragam (`307–324 px` lebar, `310–341 px` tinggi), tanpa frame kosong dan tanpa penumpukan Golem.
