@@ -48,19 +48,24 @@ export function AnimationComposer() {
   };
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+    <section className="pixel-card flex flex-col gap-4 rounded-lg p-4">
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-[13px] font-medium text-[var(--ink-primary)]">
-            Character anatomy
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-pixel rounded-[3px] bg-[var(--ink-primary)] px-1.5 py-0.5 text-[9px] text-white">
+              02
+            </span>
+            <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
+              Character anatomy
+            </span>
+          </div>
           <span className="text-[11px] text-[var(--ink-secondary)]">
             {state.bodyType === "non_humanoid"
               ? "No human limbs added"
               : "Matches reference"}
           </span>
         </div>
-        <div className="grid grid-cols-2 rounded-lg bg-[var(--bg-subtle)] p-1">
+        <div className="grid grid-cols-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
           {BODY_OPTIONS.map((opt) => {
             const active = state.bodyType === opt.value;
             return (
@@ -68,10 +73,10 @@ export function AnimationComposer() {
                 key={opt.value}
                 type="button"
                 onClick={() => handleBodyChange(opt.value)}
-                className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
+                className={`rounded-[4px] py-1.5 text-[12px] font-medium transition-colors ${
                   active
-                    ? "bg-white text-[var(--ink-primary)] shadow-xs"
-                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                    : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 }`}
               >
                 {opt.label}
@@ -90,23 +95,23 @@ export function AnimationComposer() {
         <div className="mb-2 flex items-center justify-between">
           <label
             htmlFor="animation-prompt"
-            className="text-[14px] font-semibold text-[var(--ink-primary)]"
+            className="text-[13.5px] font-semibold text-[var(--ink-primary)]"
           >
             Animation prompt
           </label>
-          <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
-            4×2 grid · 8 frames
+          <span className="font-pixel rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[9px] text-[var(--ink-secondary)]">
+            4×2 GRID · 8F
           </span>
         </div>
 
-        <div className="mb-2.5 inline-flex flex-wrap rounded-lg bg-[var(--bg-subtle)] p-0.5 text-[12px]">
+        <div className="mb-2.5 inline-flex flex-wrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 text-[12px]">
           <button
             type="button"
             onClick={() => setCategory("general")}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+            className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
               category === "general"
-                ? "bg-white text-[var(--ink-primary)] shadow-xs"
-                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             General ({generalCount})
@@ -114,10 +119,10 @@ export function AnimationComposer() {
           <button
             type="button"
             onClick={() => setCategory("non_humanoid")}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+            className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
               category === "non_humanoid"
-                ? "bg-white text-[var(--ink-primary)] shadow-xs"
-                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             Non-humanoid ({nonHumanoidCount})
@@ -125,10 +130,10 @@ export function AnimationComposer() {
           <button
             type="button"
             onClick={() => setCategory("weapon")}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+            className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
               category === "weapon"
-                ? "bg-white text-[var(--ink-primary)] shadow-xs"
-                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             Weapon ({weaponCount})
@@ -143,10 +148,10 @@ export function AnimationComposer() {
                 key={preset.id}
                 type="button"
                 onClick={() => actions.applyPreset(preset)}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                className={`rounded-[4px] border px-2.5 py-1 text-[12px] font-medium transition-colors ${
                   isSelected
-                    ? "bg-[var(--ink-primary)] text-white"
-                    : "bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    ? "border-[var(--border-ink)] bg-[var(--ink-primary)] text-white shadow-[1px_1px_0px_#2563eb]"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]"
                 }`}
               >
                 {preset.label}
@@ -262,11 +267,11 @@ export function AnimationComposer() {
         type="button"
         disabled={!meta.canGenerate}
         onClick={() => void actions.generate()}
-        className="flex h-10 w-full items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:translate-y-px disabled:cursor-not-allowed disabled:bg-[#93c5fd]"
+        className="pixel-btn-primary font-pixel flex h-11 w-full items-center justify-center rounded-md px-4 text-[12px] font-bold tracking-wide disabled:cursor-not-allowed"
       >
         {state.isGenerating
-          ? `Generating sprite sheet (${state.elapsedSeconds}s)...`
-          : "Generate sprite sheet"}
+          ? `GENERATING (${state.elapsedSeconds}S)...`
+          : "GENERATE SPRITE SHEET"}
       </button>
     </section>
   );

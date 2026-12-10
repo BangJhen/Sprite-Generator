@@ -16,13 +16,18 @@ export function CharacterUploader() {
   };
 
   return (
-    <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+    <section className="pixel-card rounded-lg p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
-          Character reference
-        </h2>
+        <div className="flex items-center gap-2">
+          <span className="font-pixel rounded-[3px] bg-[var(--ink-primary)] px-1.5 py-0.5 text-[9px] text-white">
+            01
+          </span>
+          <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+            Character reference
+          </h2>
+        </div>
         {state.file ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -51,8 +56,8 @@ export function CharacterUploader() {
       />
 
       {state.previewUrl ? (
-        <div className="flex items-center gap-3.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
-          <div className="pixel-checkerboard flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[var(--border-hairline)]">
+        <div className="flex items-center gap-3.5 rounded-md border-[1.5px] border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+          <div className="pixel-checkerboard flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded border-[1.5px] border-[var(--border-ink)]">
             <img
               src={state.previewUrl}
               alt="Character reference preview"
@@ -60,13 +65,13 @@ export function CharacterUploader() {
             />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
+            <p className="truncate text-[13px] font-semibold text-[var(--ink-primary)]">
               {state.file?.name}
             </p>
-            <p className="mt-1 font-mono text-[12px] text-[var(--ink-secondary)]">
+            <p className="mt-1 font-mono text-[11.5px] text-[var(--ink-secondary)]">
               {state.file ? `${Math.round(state.file.size / 1024)} KB` : ""}
             </p>
-            <p className="mt-1.5 text-[12px] text-[var(--ink-secondary)]">
+            <p className="mt-1.5 text-[11.5px] text-[var(--ink-secondary)]">
               Solid white or transparent background works best.
             </p>
           </div>
@@ -85,17 +90,31 @@ export function CharacterUploader() {
             setIsDragging(false);
             handleFiles(e.dataTransfer.files);
           }}
-          className={`flex w-full flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center transition-colors ${
+          className={`flex w-full flex-col items-center justify-center rounded-md border-[1.5px] border-dashed px-4 py-7 text-center transition-colors ${
             isDragging
               ? "border-[var(--accent-primary)] bg-[#eff6ff]"
-              : "border-[#cbd5e1] bg-[var(--bg-canvas)] hover:border-[#94a3b8]"
+              : "border-[#a8a29e] bg-[var(--bg-canvas)] hover:border-[var(--border-ink)] hover:bg-white"
           }`}
         >
-          <span className="text-[13px] font-medium text-[var(--ink-primary)]">
-            Drop character PNG here, or browse files
+          <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-[var(--border-ink)] bg-white shadow-[2px_2px_0px_#d6d3c7]">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 8 8"
+              shapeRendering="crispEdges"
+              fill="none"
+            >
+              <rect x="3" y="1" width="2" height="1" fill="#18181b" />
+              <rect x="2" y="2" width="4" height="1" fill="#18181b" />
+              <rect x="3" y="3" width="2" height="3" fill="#2563eb" />
+              <rect x="1" y="6" width="6" height="1" fill="#18181b" />
+            </svg>
+          </div>
+          <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
+            Drop character PNG here, or browse
           </span>
           <span className="mt-1 text-[12px] text-[var(--ink-secondary)]">
-            PNG, JPG, or WebP — full-body pixel art or 2D character
+            PNG, JPG, or WebP — pixel art or 2D sprite
           </span>
         </button>
       )}

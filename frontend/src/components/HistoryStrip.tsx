@@ -24,18 +24,21 @@ export function HistoryStrip() {
   }
 
   return (
-    <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+    <section className="pixel-card rounded-lg p-3.5">
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
+          <span className="font-pixel rounded-[3px] bg-[var(--ink-primary)] px-1.5 py-0.5 text-[9px] text-white">
+            LOG
+          </span>
           <h2 className="text-[13px] font-semibold text-[var(--ink-primary)]">
             Generation history
           </h2>
-          <span className="rounded-full bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+          <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--ink-secondary)]">
             {state.history.length}
           </span>
         </div>
         <span className="hidden text-[11.5px] text-[var(--ink-secondary)] sm:inline">
-          Click any card to restore input &amp; output
+          Click any tile to restore input &amp; output
         </span>
       </div>
 
@@ -56,10 +59,10 @@ export function HistoryStrip() {
                   actions.selectHistoryItem(item);
                 }
               }}
-              className={`group relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors ${
+              className={`group relative flex cursor-pointer flex-col gap-1.5 rounded-md border-[1.5px] p-2 text-left transition-all ${
                 isActive
-                  ? "border-[var(--accent-primary)] bg-[#eff6ff]/50"
-                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[#cbd5e1] hover:bg-white"
+                  ? "border-[var(--accent-primary)] bg-[#eff6ff]/60 shadow-[2px_2px_0px_#2563eb]"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-ink)] hover:bg-white hover:shadow-[2px_2px_0px_#d6d3c7]"
               }`}
             >
               <div className="flex items-center justify-center gap-1 pt-0.5">

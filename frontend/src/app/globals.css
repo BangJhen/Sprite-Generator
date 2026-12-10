@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f7f8fa;
+  --bg-canvas: #f4f3ee;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1f3f6;
-  --border-hairline: #e4e7ec;
-  --ink-primary: #111827;
-  --ink-secondary: #4b5563;
+  --bg-subtle: #eceae2;
+  --border-hairline: #d6d3c7;
+  --border-ink: #18181b;
+  --ink-primary: #18181b;
+  --ink-secondary: #57534e;
   --accent-primary: #2563eb;
   --accent-hover: #1d4ed8;
-  --status-ok: #16a34a;
+  --status-ok: #10b981;
+  --status-warn: #d97706;
   --status-err: #dc2626;
 }
 
 @theme inline {
-  --color-background: var(--bg-canvas);
-  --color-foreground: var(--ink-primary);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
@@ -24,7 +24,66 @@ body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+}
+
+.font-pixel {
+  font-family: var(--font-pixel), var(--font-mono), monospace;
+  letter-spacing: 0.02em;
+}
+
+/* Subtle pixel drafting-mat dot grid */
+.pixel-bg-dots {
+  background-image: radial-gradient(#d5d2c5 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Crisp pixel-atelier surface card with hard offset shadow */
+.pixel-card {
+  border: 1.5px solid var(--border-ink);
+  background-color: var(--bg-surface);
+  box-shadow: 3px 3px 0px #d6d3c7;
+}
+
+/* Tactile handheld/arcade primary button */
+.pixel-btn-primary {
+  border: 1.5px solid var(--border-ink);
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  box-shadow: 2px 2px 0px var(--border-ink);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 120ms ease;
+}
+
+.pixel-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.pixel-btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px var(--border-ink);
+}
+
+.pixel-btn-primary:disabled {
+  border-color: #a8a29e;
+  background-color: #93c5fd;
+  box-shadow: none;
+}
+
+/* Tactile secondary button */
+.pixel-btn-secondary {
+  border: 1.5px solid var(--border-ink);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: 2px 2px 0px #d6d3c7;
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 120ms ease;
+}
+
+.pixel-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+}
+
+.pixel-btn-secondary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px #d6d3c7;
 }
 
 .pixelated {
@@ -33,12 +92,31 @@ body {
 }
 
 .pixel-checkerboard {
-  background-color: #ffffff;
+  background-color: #f7f6f2;
   background-image:
-    linear-gradient(45deg, #f1f3f6 25%, transparent 25%),
-    linear-gradient(-45deg, #f1f3f6 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #f1f3f6 75%),
-    linear-gradient(-45deg, transparent 75%, #f1f3f6 75%);
-  background-size: 20px 20px;
-  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    linear-gradient(45deg, #eae8df 25%, transparent 25%),
+    linear-gradient(-45deg, #eae8df 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eae8df 75%),
+    linear-gradient(-45deg, transparent 75%, #eae8df 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+@keyframes pixel-step-pulse {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translateY(0px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.animate-pixel-block {
+  animation: pixel-step-pulse 1.2s steps(2, end) infinite;
 }

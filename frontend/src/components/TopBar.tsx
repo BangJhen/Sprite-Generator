@@ -7,43 +7,52 @@ export function TopBar() {
   const isOnline = meta.health?.status === "ok";
 
   return (
-    <header className="h-14 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+    <header className="h-14 border-b-[1.5px] border-[var(--border-ink)] bg-[var(--bg-surface)]">
       <div className="mx-auto flex h-full max-w-[1240px] items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3">
           <div
             aria-hidden="true"
-            className="grid h-7 w-7 grid-cols-2 grid-rows-2 gap-0.5 rounded-md bg-[var(--ink-primary)] p-1.5"
+            className="flex h-8 w-8 items-center justify-center rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--ink-primary)] shadow-[2px_2px_0px_#2563eb]"
           >
-            <span className="rounded-[1px] bg-white" />
-            <span className="rounded-[1px] bg-white/40" />
-            <span className="rounded-[1px] bg-white/40" />
-            <span className="rounded-[1px] bg-[#60a5fa]" />
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 8 8"
+              shapeRendering="crispEdges"
+              fill="none"
+            >
+              <rect x="2" y="1" width="4" height="1" fill="#10b981" />
+              <rect x="1" y="2" width="6" height="4" fill="#ffffff" />
+              <rect x="2" y="3" width="1" height="2" fill="#18181b" />
+              <rect x="5" y="3" width="1" height="2" fill="#18181b" />
+              <rect x="2" y="6" width="4" height="1" fill="#60a5fa" />
+            </svg>
           </div>
           <div className="flex items-baseline gap-2.5">
-            <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
-              Sprite Studio
+            <h1 className="font-pixel text-[14px] font-bold tracking-wide text-[var(--ink-primary)]">
+              SPRITE STUDIO
             </h1>
-            <span className="hidden text-[13px] text-[var(--ink-secondary)] sm:inline">
+            <span className="hidden text-[12.5px] text-[var(--ink-secondary)] sm:inline">
               2D character reference to game sprite sheet
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-[12px]">
+        <div className="flex items-center gap-2.5 text-[12px]">
           <span className="hidden font-mono text-[var(--ink-secondary)] md:inline">
-            Est. ${meta.selectedModel.cost_usd.toFixed(3)} / 8 frames
+            Est. ${meta.selectedModel.cost_usd.toFixed(3)} / 8F
           </span>
-          <span className="hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)] lg:inline">
-            Total spent ${state.totalCostUsd.toFixed(3)}
+          <span className="hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)] lg:inline">
+            Spent ${state.totalCostUsd.toFixed(3)}
           </span>
-          <div className="flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1">
+          <div className="flex items-center gap-2 rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--bg-canvas)] px-2.5 py-1 shadow-[2px_2px_0px_#d6d3c7]">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2 w-2 rounded-[1px] ${
                 isOnline ? "bg-[var(--status-ok)]" : "bg-[var(--status-err)]"
               }`}
             />
-            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">
-              {isOnline ? "FastAPI connected" : "Backend offline"}
+            <span className="font-pixel text-[10px] text-[var(--ink-primary)]">
+              {isOnline ? "API LIVE" : "OFFLINE"}
             </span>
           </div>
         </div>

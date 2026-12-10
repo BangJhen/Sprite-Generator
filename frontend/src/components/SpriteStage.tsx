@@ -74,13 +74,21 @@ export function SpriteStage() {
 
   if (state.isGenerating) {
     return (
-      <section className="flex min-h-[540px] flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--border-hairline)] border-t-[var(--accent-primary)]" />
-        <p className="mt-4 text-[14px] font-medium text-[var(--ink-primary)]">
-          Generating 8-frame sprite sheet
+      <section className="pixel-card flex min-h-[540px] flex-col items-center justify-center rounded-lg p-8 text-center">
+        <div className="mb-5 grid grid-cols-4 gap-1.5 rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--bg-canvas)] p-3 shadow-[3px_3px_0px_#d6d3c7]">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <span
+              key={i}
+              style={{ animationDelay: `${i * 120}ms` }}
+              className="animate-pixel-block h-4 w-4 rounded-[1px] border border-[var(--border-ink)] bg-[var(--accent-primary)]"
+            />
+          ))}
+        </div>
+        <p className="font-pixel text-[13px] font-bold text-[var(--ink-primary)]">
+          RENDERING 8 FRAMES...
         </p>
-        <p className="mt-1 font-mono text-[12px] text-[var(--ink-secondary)]">
-          {state.elapsedSeconds}s elapsed · slicing & aligning automatically
+        <p className="mt-1.5 font-mono text-[12px] text-[var(--ink-secondary)]">
+          {state.elapsedSeconds}s elapsed · slicing &amp; foot-anchoring locally
         </p>
       </section>
     );
@@ -88,23 +96,38 @@ export function SpriteStage() {
 
   if (!result) {
     return (
-      <section className="flex min-h-[540px] flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
-        <div className="pixel-checkerboard mb-5 flex h-28 w-28 items-center justify-center rounded-xl border border-[var(--border-hairline)]">
-          <div className="grid grid-cols-4 gap-1 opacity-40">
+      <section className="pixel-card flex min-h-[540px] flex-col items-center justify-center rounded-lg p-8 text-center">
+        <div className="pixel-checkerboard relative mb-5 flex h-32 w-44 items-center justify-center rounded-md border-[1.5px] border-[var(--border-ink)] shadow-[3px_3px_0px_#d6d3c7]">
+          <span className="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l-2 border-t-2 border-[var(--border-ink)]/50" />
+          <span className="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r-2 border-t-2 border-[var(--border-ink)]/50" />
+          <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b-2 border-l-2 border-[var(--border-ink)]/50" />
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b-2 border-r-2 border-[var(--border-ink)]/50" />
+          <div className="grid grid-cols-4 gap-2">
             {Array.from({ length: 8 }).map((_, i) => (
-              <span
+              <svg
                 key={i}
-                className="h-3.5 w-3.5 rounded-[2px] bg-[var(--ink-secondary)]"
-              />
+                width="20"
+                height="20"
+                viewBox="0 0 8 8"
+                shapeRendering="crispEdges"
+                style={{ animationDelay: `${i * 140}ms` }}
+                className="animate-pixel-block"
+              >
+                <rect x="2" y="1" width="4" height="1" fill="#18181b" />
+                <rect x="1" y="2" width="6" height="4" fill={i % 2 === 0 ? "#2563eb" : "#10b981"} />
+                <rect x="2" y="3" width="1" height="1" fill="#ffffff" />
+                <rect x="5" y="3" width="1" height="1" fill="#ffffff" />
+                <rect x="2" y="6" width="4" height="1" fill="#18181b" />
+              </svg>
             ))}
           </div>
         </div>
-        <h2 className="text-[15px] font-semibold text-[var(--ink-primary)]">
-          Ready to animate your sprite
+        <h2 className="font-pixel text-[14px] font-bold text-[var(--ink-primary)]">
+          READY TO ANIMATE
         </h2>
-        <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-          Upload a character PNG on the left, pick or write an 8-frame motion,
-          and export transparent RGBA frames plus engine metadata.
+        <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+          Upload a character PNG on the left, pick a General, Non-humanoid, or Weapon motion,
+          and export transparent 8-frame RGBA sprites plus engine JSON.
         </p>
       </section>
     );
@@ -114,9 +137,9 @@ export function SpriteStage() {
   const currentFrameUrl = assetUrl(result.frame_urls[safeIdx]);
 
   return (
-    <section className="flex min-h-[540px] flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3">
-        <div className="inline-flex rounded-lg bg-[var(--bg-subtle)] p-1">
+    <section className="pixel-card flex min-h-[540px] flex-col overflow-hidden rounded-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-[1.5px] border-[var(--border-ink)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
           {TABS.map((t) => {
             const active = tab === t.id;
             return (
@@ -124,10 +147,10 @@ export function SpriteStage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
+                className={`rounded-[4px] px-3 py-1 text-[12px] font-medium transition-colors ${
                   active
-                    ? "bg-white text-[var(--ink-primary)] shadow-xs"
-                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                    : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 }`}
               >
                 {t.label}
@@ -136,38 +159,41 @@ export function SpriteStage() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 font-mono text-[12px] text-[var(--ink-secondary)]">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[12px] text-[var(--ink-secondary)]">
           {result.cached ? (
-            <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[11px] font-medium text-[#047857]">
-              Cached · $0.00
+            <span className="font-pixel rounded-[3px] border border-[#047857] bg-[#ecfdf5] px-2 py-0.5 text-[9.5px] text-[#047857]">
+              CACHED $0
             </span>
           ) : result.source === "mirror" ? (
-            <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[11px] font-medium text-[#047857]">
-              Mirrored · $0.00
+            <span className="font-pixel rounded-[3px] border border-[#047857] bg-[#ecfdf5] px-2 py-0.5 text-[9.5px] text-[#047857]">
+              MIRROR $0
             </span>
           ) : null}
           <button
             type="button"
             disabled={state.isMirroring}
             onClick={() => void actions.mirrorCurrent()}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-sans text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+            className="pixel-btn-secondary rounded-md px-2.5 py-1 font-sans text-[12px] font-medium disabled:opacity-50"
           >
-            {state.isMirroring ? "Flipping..." : "Flip Left/Right (Free)"}
+            {state.isMirroring ? "Flipping..." : "Flip L/R (Free)"}
           </button>
           <button
             type="button"
             onClick={() => setIsFullscreen(true)}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-sans text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+            className="pixel-btn-secondary rounded-md px-2.5 py-1 font-sans text-[12px] font-medium"
           >
             Fullscreen
           </button>
           <span>{result.elapsed_seconds}s</span>
-          <span>{result.fps} fps</span>
-          <span>{result.model.split("/").pop()}</span>
+          <span>{result.fps}fps</span>
         </div>
       </div>
 
       <div className="pixel-checkerboard relative flex flex-1 items-center justify-center overflow-auto p-6">
+        <span className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l-2 border-t-2 border-[var(--border-ink)]/30" />
+        <span className="pointer-events-none absolute right-3 top-3 h-3 w-3 border-r-2 border-t-2 border-[var(--border-ink)]/30" />
+        <span className="pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b-2 border-l-2 border-[var(--border-ink)]/30" />
+        <span className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b-2 border-r-2 border-[var(--border-ink)]/30" />
         {tab === "animation" ? (
           <img
             src={currentFrameUrl}
@@ -275,7 +301,7 @@ export function SpriteStage() {
                 `${result.label}_spritesheet.png`
               )
             }
-            className="rounded-md bg-[var(--ink-primary)] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-black disabled:opacity-60"
+            className="pixel-btn-primary rounded-md px-3 py-1.5 text-[12px] font-semibold disabled:opacity-60"
           >
             {downloading === "png" ? "Downloading..." : "Download spritesheet.png"}
           </button>
@@ -289,7 +315,7 @@ export function SpriteStage() {
                 `${result.label}_spritesheet.json`
               )
             }
-            className="rounded-md border border-[var(--border-hairline)] bg-white px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+            className="pixel-btn-secondary rounded-md px-3 py-1.5 text-[12px] font-medium disabled:opacity-60"
           >
             {downloading === "json" ? "Downloading..." : "Download JSON"}
           </button>
@@ -303,7 +329,7 @@ export function SpriteStage() {
                 `${result.label}_preview.gif`
               )
             }
-            className="rounded-md border border-[var(--border-hairline)] bg-white px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+            className="pixel-btn-secondary rounded-md px-3 py-1.5 text-[12px] font-medium disabled:opacity-60"
           >
             {downloading === "gif" ? "Downloading..." : "Download GIF"}
           </button>

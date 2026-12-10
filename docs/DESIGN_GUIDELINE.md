@@ -1,41 +1,47 @@
-# Sprite Studio — Design Guideline
+# Sprite Studio — Design Guideline v2.0 (Modern Pixel Atelier)
 
-## 1. Product Direction
-Sprite Studio is a minimalist, single-page 2D sprite animation workbench for game developers. Users upload one character reference image, describe the animation they want, and export engine-ready RGBA sprite sheets (`spritesheet.png` + `spritesheet.json`) plus `preview.gif`.
+## 1. Visual Direction
+- **Aesthetic**: **Modern Pixel Atelier** (*Aseprite × Teenage Engineering × Playdate*) — modern, minimalist, and uncluttered, yet unmistakably crafted for 2D pixel-art creators.
+- **Core Principle**: The user's pixel art stays the undisputed hero on a neutral transparency checkerboard, framed by warm tactile drafting surfaces, crisp pixel borders, hard offset shadows, and playful stepped micro-details.
 
-The visual language draws from precision creative tools (Figma, Aseprite): quiet chrome, generous whitespace, high legibility, and a crisp transparency checkerboard stage so the pixel-art sprite itself is the hero.
+---
 
 ## 2. Color Tokens
 | Token | Hex | Usage |
-| :--- | :--- | :--- |
-| `--bg-canvas` | `#F7F8FA` | Page background canvas |
-| `--bg-surface` | `#FFFFFF` | Workbench panels, inputs, stage header |
-| `--bg-subtle` | `#F1F3F6` | Secondary controls, segmented track, hover fill |
-| `--border-hairline` | `#E4E7EC` | 1px structural dividers and panel borders |
-| `--ink-primary` | `#111827` | Headings, primary labels, active tabs |
-| `--ink-secondary` | `#4B5563` | Helper copy, inactive tabs, metadata |
-| `--accent-primary` | `#2563EB` | Primary action button, active focus ring |
-| `--accent-hover` | `#1D4ED8` | Primary action hover |
-| `--status-ok` | `#16A34A` | Live backend health indicator |
-| `--status-err` | `#DC2626` | Validation and API error messages |
+|---|---|---|
+| `--bg-canvas` | `#F4F3EE` | Warm drafting-mat page canvas with 16px pixel dot-matrix (`#DCD9CE`) |
+| `--bg-surface` | `#FFFFFF` | Primary cards, header bar, stage frame |
+| `--bg-subtle` | `#ECEAE2` | Segmented controls, inactive preset chips, recessed inputs |
+| `--border-hairline` | `#D6D3C7` | Secondary dividers and inner panel borders |
+| `--border-ink` | `#18181B` | Signature crisp pixel-ink borders & hard offset shadows |
+| `--ink-primary` | `#18181B` | Headings, active labels, primary contrast |
+| `--ink-secondary` | `#57534E` | Helper text, metadata, timestamps |
+| `--accent-primary` | `#2563EB` | Primary CTA, active frame ring, focus border |
+| `--accent-hover` | `#1D4ED8` | Primary CTA hover |
+| `--status-ok` | `#10B981` | FastAPI online dot, `$0` cached/mirrored badges |
+| `--status-warn` | `#D97706` | Weapon/gear asset requirement notice |
+| `--status-err` | `#DC2626` | Offline badge, validation & error alerts |
 
-## 3. Typography
-- **UI & Headings**: `Plus Jakarta Sans` (weights 400, 500, 600). Sentence case only — never use tracked-out ALL-CAPS eyebrows.
-- **Technical Metadata**: `JetBrains Mono` (weight 400, 500) strictly for numeric dimensions, FPS, cost estimates, and filenames (`spritesheet.png`).
-- **Scale**:
-  - Top bar title: `15px` / `600`
-  - Panel section heading: `14px` / `600`
-  - Body / inputs / buttons: `13px–14px` / `400–500`
-  - Technical metadata: `12px` / `400`
+---
 
-## 4. Layout & Geometry (Single Page)
-- **Container**: Centered `max-width: 1240px`, equal `24px` horizontal padding (`16px` on mobile).
-- **Top Bar**: `56px` height, bottom hairline border, displays studio title, active model cost note, and FastAPI connection indicator.
-- **Main Grid**: Two-column workbench (`380px` left composer + `1fr` right live stage) with `20px` gap on desktop (`>= 1024px`), stacking cleanly into one column on tablet/mobile.
-- **Radius & Depth**: `12px` for primary panels, `8px` for inputs/buttons/dropzone, `6px` for segmented pills. Flat hairline borders instead of heavy drop shadows.
+## 3. Typography Pairing
+1. **Pixel Display Accent (`Silkscreen`)** — used *sparingly* for brand wordmark (`SPRITE STUDIO`), micro-badges (`4×2 GRID`, `LIVE`, `FRAME #1`), and empty-state titles. Never used for multi-line body text or prompts.
+2. **UI Sans (`Plus Jakarta Sans`)** — all form labels, prompt textarea, buttons, helper copy, and history labels for effortless readability.
+3. **Technical Mono (`JetBrains Mono`)** — FPS, elapsed seconds, job IDs, cost (`$0.039`), and model identifiers.
 
-## 5. Sprite Stage & Motion Principles
-- **Pixel Fidelity**: All sprite previews enforce `image-rendering: pixelated` so pixel art never blurs.
-- **Transparency Checkerboard**: Subtle `#F2F4F7` / `#FFFFFF` 12px checkerboard behind rendered sprites to make alpha cutouts immediately inspectable.
-- **Restrained Motion**: No decorative page-load slide-ins or floating cards. Motion is strictly user-triggered (button press feedback, frame scrubber, play/pause animation).
-- **Clear Voice**: Active verbs on buttons (`Generate sprite sheet`, `Download spritesheet.png`), direct actionable error messages without filler.
+---
+
+## 4. Signature Pixel Craft Rules
+- **Hard Pixel Offset Shadows** (no blurry generic shadows):
+  - Cards: `border-[1.5px] border-[#18181B]` with `shadow-[3px_3px_0px_#D6D3C7]` (or `#18181B` on interactive primary buttons).
+  - Tactile Press Physics: primary & secondary pixel buttons translate `+2px, +2px` on `:active` while collapsing their offset shadow—feeling like a physical handheld button.
+- **Stepped Motion**: pixel loaders and idle accents animate in crisp `steps(...)` increments instead of smooth linear spins.
+- **Pixel-Exact Rendering**: every character preview, frame, and sprite strip uses `image-rendering: pixelated` over a crisp `16px` checkerboard (`#F7F6F2` / `#EAE8DF`).
+- **Drafting Registration Marks**: subtle 8px corner brackets on the main preview stage frame the sprite like a real animation sheet.
+
+---
+
+## 5. Layout & Restraint
+- **Single-Page 2-Column Studio**: `380px` left control rail (Character Reference + Animation Composer) and `1fr` right stage (Preview Stage + Compact 3–4 column History Strip).
+- **Do**: Keep generous whitespace, crisp 1-word/short labels, and consistent `1.5px` border weight.
+- **Don't**: No dark neon cyberpunk gradients, no glowing purple blobs, no pixelated body paragraphs, and no cluttered multi-page navigation.
