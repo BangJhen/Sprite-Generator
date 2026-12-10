@@ -21,7 +21,9 @@ from .storage import (
     build_asset_urls,
     create_job_workspace,
     ensure_output_root,
+    load_job_prompt_metadata,
     sanitize_label,
+    save_job_prompt_metadata,
     save_reference_image,
 )
 
@@ -131,6 +133,26 @@ def run_sprite_generation(
         spritesheet_json_url=str(urls["spritesheet_json_url"]),
         raw_sheet_url=str(urls["raw_sheet_url"]),
         frame_urls=list(urls["frame_urls"]),  # type: ignore[arg-type]
+    )
+    save_job_prompt_metadata(
+        job_dir,
+        {
+            "job_id": job_id,
+            "created_at": created_at,
+            "character_id": character_id,
+            "character_name": character_name,
+            "label": safe_label,
+            "model": model,
+            "provider": provider,
+            "facing": facing,
+            "body_type": body_type,
+            "frame_count": result["frame_count"],
+            "fps": fps,
+            "cost_usd": cost_usd,
+            "source": "api",
+            "user_prompt": clean_prompt,
+            "full_prompt": result.get("prompt", clean_prompt),
+        },
     )
     insert_history(response.model_dump(), cache_key=cache_key)
     return response
@@ -264,6 +286,28 @@ def mirror_sprite_job(source_job_id: str) -> GenerateResponse:
         raw_sheet_url=str(urls["raw_sheet_url"]),
         frame_urls=list(urls["frame_urls"]),  # type: ignore[arg-type]
     )
+    src_prompt_meta = load_job_prompt_metadata(src_dir)
+    save_job_prompt_metadata(
+        dst_dir,
+        {
+            "job_id": new_job_id,
+            "created_at": response.created_at,
+            "character_id": response.character_id,
+            "character_name": response.character_name,
+            "label": new_label,
+            "model": response.model,
+            "provider": response.provider,
+            "facing": next_facing,
+            "body_type": response.body_type,
+            "frame_count": response.frame_count,
+            "fps": fps,
+            "cost_usd": 0.0,
+            "source": "mirror",
+            "source_job_id": source_job_id,
+            "user_prompt": src["prompt"],
+            "full_prompt": src_prompt_meta.get("full_prompt", src["prompt"]),
+        },
+    )
     insert_history(response.model_dump())
     return response
 
@@ -313,6 +357,10 @@ def retime_sprite_job(job_id: str, fps: int) -> GenerateResponse:
         json_path.write_text(json.dumps(atlas, indent=2) + "\n", encoding="utf-8")
 
     update_history_fps(job_id, fps)
+    prompt_meta = load_job_prompt_metadata(job_dir)
+    if prompt_meta:
+        prompt_meta["fps"] = fps
+        save_job_prompt_metadata(job_dir, prompt_meta)
     updated = get_history(job_id)
     return GenerateResponse(**(updated if updated is not None else {**src, "fps": fps}))
 
@@ -375,5 +423,10 @@ def flip_sprite_job_in_place(job_id: str) -> GenerateResponse:
         draw.text((x + 8, y + 7), f"{label} #{idx + 1}", fill="#24292f")
         contact.paste(p, (x, y + 28))
     contact.save(job_dir / "contact_sheet.png")
+
+    prompt_meta = load_job_prompt_metadata(job_dir)
+    if prompt_meta:
+        prompt_meta["flipped_in_place"] = True
+        save_job_prompt_metadata(job_dir, prompt_meta)
 
     return GenerateResponse(**src)

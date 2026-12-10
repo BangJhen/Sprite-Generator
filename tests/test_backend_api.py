@@ -92,6 +92,12 @@ class BackendApiTests(unittest.TestCase):
                 self.assertEqual(cached_resp.json()["cost_usd"], 0.0)
                 self.assertEqual(mock_gen.call_count, 1)
 
+                prompt_json = tmp_dir / job_id / "prompt.json"
+                self.assertTrue(prompt_json.is_file())
+                prompt_data = json.loads(prompt_json.read_text(encoding="utf-8"))
+                self.assertEqual(prompt_data["user_prompt"], "hover celebration")
+                self.assertEqual(prompt_data["model"], "google/flash-image-2.5")
+
                 # Local mirror should flip right -> left at $0.00
                 mirrored = self.client.post(f"/api/history/{job_id}/mirror")
                 self.assertEqual(mirrored.status_code, 200)

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import uuid
 from pathlib import Path
+from typing import Any
 
 from ..core.config import ALLOWED_IMAGE_EXTENSIONS, STUDIO_OUTPUT_DIR
 
@@ -42,6 +44,25 @@ def save_reference_image(job_dir: Path, filename: str | None, raw_bytes: bytes) 
     ref_path = job_dir / f"reference{ext}"
     ref_path.write_bytes(raw_bytes)
     return ref_path
+
+
+def save_job_prompt_metadata(job_dir: Path, metadata: dict[str, Any]) -> Path:
+    """Persist prompt and generation parameters as prompt.json inside the job folder."""
+    prompt_path = job_dir / "prompt.json"
+    prompt_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return prompt_path
+
+
+def load_job_prompt_metadata(job_dir: Path) -> dict[str, Any]:
+    """Read prompt.json from a job folder if present, returning {} otherwise."""
+    prompt_path = job_dir / "prompt.json"
+    if not prompt_path.is_file():
+        return {}
+    try:
+        data = json.loads(prompt_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def delete_job_workspace(job_id: str, base_dir: Path | None = None) -> None:
