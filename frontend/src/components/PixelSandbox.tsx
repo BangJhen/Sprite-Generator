@@ -8,7 +8,9 @@ type PlayerSlot =
   | "idle"
   | "walk"
   | "jump"
+  | "dash"
   | "attack"
+  | "kick"
   | "defense"
   | "hurt"
   | "victory"
@@ -20,7 +22,9 @@ const PLAYER_SLOTS: { id: PlayerSlot; label: string; keyHint: string }[] = [
   { id: "idle", label: "Idle", keyHint: "Stand" },
   { id: "walk", label: "Walk / Run", keyHint: "A / D" },
   { id: "jump", label: "Jump", keyHint: "Space" },
-  { id: "attack", label: "Attack", keyHint: "J" },
+  { id: "dash", label: "Dash", keyHint: "Shift / L" },
+  { id: "attack", label: "Attack / Punch", keyHint: "J" },
+  { id: "kick", label: "Kick", keyHint: "U" },
   { id: "defense", label: "Defense", keyHint: "K" },
   { id: "hurt", label: "Hurt", keyHint: "On Hit" },
   { id: "victory", label: "Victory", keyHint: "Win" },
@@ -38,10 +42,12 @@ const ENEMY_SLOTS: { id: EnemySlot; label: string }[] = [
 
 const SLOT_LABEL_REGEX: Record<PlayerSlot, RegExp> = {
   idle: /(^|[_\s-])(idle|nh_idle|hover|float|breath)([_\s-(]|$)/i,
-  walk: /(^|[_\s-])(walk|run|side_run|nh_move|glide|dash|stride)([_\s-(]|$)/i,
+  walk: /(^|[_\s-])(walk|run|side_run|nh_move|glide|stride)([_\s-(]|$)/i,
   jump: /(^|[_\s-])(jump|nh_hop|hop|boost|leap)([_\s-(]|$)/i,
+  dash: /(^|[_\s-])(dash|nh_dash|zip_dash|evade|dodge)([_\s-(]|$)/i,
   attack:
-    /(^|[_\s-])(punch|kick|sword_slash|slash|attack|shoot|rifle_shoot|rifle|bow_shot|bow|magic_cast|magic|cast|nh_pulse|pulse|tackle)([_\s-(]|$)/i,
+    /(^|[_\s-])(punch|sword_slash|slash|attack|shoot|rifle_shoot|rifle|bow_shot|bow|magic_cast|magic|cast|nh_pulse|pulse|tackle)([_\s-(]|$)/i,
+  kick: /(^|[_\s-])(kick|high_kick)([_\s-(]|$)/i,
   defense: /(^|[_\s-])(block|defense|guard|shield|nh_guard|crouch)([_\s-(]|$)/i,
   hurt: /(^|[_\s-])(hurt|nh_hurt|hit|damage|stagger)([_\s-(]|$)/i,
   victory: /(^|[_\s-])(victory|win|cheer|nh_celebrate|celebrate)([_\s-(]|$)/i,
@@ -52,7 +58,9 @@ const SLOT_PROMPT_REGEX: Record<PlayerSlot, RegExp> = {
   idle: /\b(breathing idle|hovering|floating idle)\b/i,
   walk: /\b(walking cycle|running cycle|forward travel|forward glide)\b/i,
   jump: /\b(jump sequence|airborne jump|upward jump)\b/i,
-  attack: /\b(sword slash|punch attack|front kick|firing muzzle|magic spell|energy pulse)\b/i,
+  dash: /\b(forward dash|evade burst|zip dash)\b/i,
+  attack: /\b(sword slash|punch attack|firing muzzle|magic spell|energy pulse)\b/i,
+  kick: /\b(front kick|kick strike)\b/i,
   defense: /\b(defensive guard|braced guard|defensive brace|crouch and duck)\b/i,
   hurt: /\b(hit reaction|knockback stagger|dizzy or shocked)\b/i,
   victory: /\b(victory celebration|joyful celebration|fist pump)\b/i,
@@ -252,7 +260,9 @@ export function PixelSandbox() {
       idle: pickBestJobForSlot(pool, "idle"),
       walk: pickBestJobForSlot(pool, "walk"),
       jump: pickBestJobForSlot(pool, "jump"),
+      dash: pickBestJobForSlot(pool, "dash"),
       attack: pickBestJobForSlot(pool, "attack"),
+      kick: pickBestJobForSlot(pool, "kick"),
       defense: pickBestJobForSlot(pool, "defense"),
       hurt: pickBestJobForSlot(pool, "hurt"),
       victory: pickBestJobForSlot(pool, "victory"),
@@ -283,7 +293,9 @@ export function PixelSandbox() {
       idle: slotOverrides.idle ?? defaultSlots.idle,
       walk: slotOverrides.walk ?? defaultSlots.walk,
       jump: slotOverrides.jump ?? defaultSlots.jump,
+      dash: slotOverrides.dash ?? defaultSlots.dash,
       attack: slotOverrides.attack ?? defaultSlots.attack,
+      kick: slotOverrides.kick ?? defaultSlots.kick,
       defense: slotOverrides.defense ?? defaultSlots.defense,
       hurt: slotOverrides.hurt ?? defaultSlots.hurt,
       victory: slotOverrides.victory ?? defaultSlots.victory,
@@ -422,7 +434,10 @@ export function PixelSandbox() {
       action: "idle" as PlayerSlot,
       animTime: 0,
       attackLock: 0,
+      attackKind: "attack" as "attack" | "kick",
       attackHasHit: false,
+      dashLock: 0,
+      dashCooldown: 0,
       hurtLock: 0,
       flash: 0,
     };
@@ -502,6 +517,8 @@ export function PixelSandbox() {
       player.action = "idle";
       player.animTime = 0;
       player.attackLock = 0;
+      player.dashLock = 0;
+      player.dashCooldown = 0;
       player.hurtLock = 0;
       player.flash = 0;
 
@@ -544,13 +561,36 @@ export function PixelSandbox() {
       });
     };
 
-    const triggerPlayerAttack = () => {
-      const clip = clipsRef.current.attack ?? clipsRef.current.idle;
+    const triggerPlayerAttack = (kind: "attack" | "kick") => {
+      const clip =
+        kind === "kick"
+          ? clipsRef.current.kick ?? clipsRef.current.attack ?? clipsRef.current.idle
+          : clipsRef.current.attack ?? clipsRef.current.idle;
       const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.55;
-      player.action = "attack";
+      player.action = kind;
+      player.attackKind = kind;
       player.animTime = 0;
-      player.attackLock = Math.max(0.38, Math.min(0.95, dur));
+      player.attackLock = Math.max(0.36, Math.min(0.95, dur));
       player.attackHasHit = false;
+    };
+
+    const triggerPlayerDash = () => {
+      player.action = "dash";
+      player.animTime = 0;
+      player.dashLock = 0.24;
+      player.dashCooldown = 0.55;
+      player.vx = player.facing * 560;
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          x: player.x - player.facing * 12,
+          y: player.y - 12 - Math.random() * 34,
+          vx: -player.facing * (70 + Math.random() * 80),
+          vy: -20 - Math.random() * 40,
+          life: 0.25 + Math.random() * 0.15,
+          color: i % 2 === 0 ? "#60a5fa" : "#e2e8f0",
+          size: 4,
+        });
+      }
     };
 
     const drawPixelWorld = (dt: number) => {
@@ -737,10 +777,16 @@ export function PixelSandbox() {
       const moveRight = Boolean(keys["d"] || keys["arrowright"]);
       const wantJump = Boolean(keys["w"] || keys[" "] || keys["arrowup"] || vAct === "jump");
       const wantAttack = Boolean(keys["j"] || keys["z"] || vAct === "attack");
+      const wantKick = Boolean(keys["u"] || vAct === "kick");
+      const wantDash = Boolean(keys["l"] || keys["shift"] || vAct === "dash");
       const wantDefend = Boolean(keys["k"] || keys["x"] || vAct === "defense");
 
-      if (vAct === "jump" || vAct === "attack") {
+      if (vAct === "jump" || vAct === "attack" || vAct === "kick" || vAct === "dash") {
         virtualActionRef.current = null;
+      }
+
+      if (player.dashCooldown > 0) {
+        player.dashCooldown = Math.max(0, player.dashCooldown - dt);
       }
 
       const enemyIsActor = hasEnemyActorRef.current;
@@ -791,25 +837,36 @@ export function PixelSandbox() {
             player.action = "hurt";
             player.animTime = 0;
           }
+        } else if (player.dashLock > 0) {
+          player.dashLock = Math.max(0, player.dashLock - dt);
+          player.vx = player.facing * 560;
+          if (player.action !== "dash") {
+            player.action = "dash";
+            player.animTime = 0;
+          }
         } else if (player.attackLock > 0) {
           player.attackLock = Math.max(0, player.attackLock - dt);
           player.vx *= 0.82;
           if (!player.attackHasHit && player.attackLock < 0.48) {
             let hitAny = false;
+            const isKickMove = player.attackKind === "kick";
+            const reach = isKickMove ? 138 : 124;
+            const kb = isKickMove ? 175 : 95;
             for (const en of enemies) {
               if (enemyIsActor && en.hp <= 0) continue;
               const dist = Math.abs(player.x - en.x);
               const facingEnemy = (en.x - player.x) * player.facing >= -24;
-              if (dist < 126 && facingEnemy) {
+              if (dist < reach && facingEnemy) {
                 hitAny = true;
                 en.hits += 1;
                 const isCrit = en.hits % 3 === 0;
-                const dmg = isCrit ? 28 : 15;
+                const baseDmg = isKickMove ? 20 : 15;
+                const dmg = isCrit ? baseDmg + 14 : baseDmg;
                 en.flash = 0.14;
                 en.wobble = 0.35;
                 if (enemyIsActor) {
                   en.hp = Math.max(0, en.hp - dmg);
-                  en.vx = player.facing * 95;
+                  en.vx = player.facing * kb;
                   if (en.hp <= 0) {
                     totalKills += 1;
                     en.action = "defeat";
@@ -823,8 +880,8 @@ export function PixelSandbox() {
                 spawnHitFx(
                   en.x,
                   en.y - 46,
-                  isCrit ? `CRIT -${dmg}` : `-${dmg}`,
-                  isCrit ? "#f59e0b" : "#ef4444",
+                  isCrit ? `CRIT -${dmg}` : isKickMove ? `KICK -${dmg}` : `-${dmg}`,
+                  isCrit ? "#f59e0b" : isKickMove ? "#3b82f6" : "#ef4444",
                   isCrit ? ["#facc15", "#fb923c", "#ffffff"] : ["#38bdf8", "#34d399", "#ffffff"]
                 );
               }
@@ -833,8 +890,14 @@ export function PixelSandbox() {
               player.attackHasHit = true;
             }
           }
+        } else if (wantDash && player.dashCooldown <= 0) {
+          if (moveLeft && !moveRight) player.facing = -1;
+          else if (moveRight && !moveLeft) player.facing = 1;
+          triggerPlayerDash();
+        } else if (wantKick) {
+          triggerPlayerAttack("kick");
         } else if (wantAttack) {
-          triggerPlayerAttack();
+          triggerPlayerAttack("attack");
         } else if (wantDefend && player.grounded) {
           player.vx *= 0.72;
           if (moveLeft && !moveRight) player.facing = -1;
@@ -933,7 +996,7 @@ export function PixelSandbox() {
                 en.attackHasHit = true;
                 const dist = Math.abs(player.x - en.x);
                 const playerSameHeight = Math.abs(player.y - GROUND_Y) < 42;
-                if (dist < 118 && playerSameHeight) {
+                if (dist < 118 && playerSameHeight && player.dashLock <= 0) {
                   const isGuarding = player.action === "defense";
                   const dmg = isGuarding ? 3 : 15;
                   player.hp = Math.max(0, player.hp - dmg);
@@ -1038,7 +1101,11 @@ export function PixelSandbox() {
         player.facing,
         pClip,
         player.animTime,
-        player.action === "attack" || player.action === "defeat" || player.action === "hurt",
+        player.action === "attack" ||
+          player.action === "kick" ||
+          player.action === "dash" ||
+          player.action === "defeat" ||
+          player.action === "hurt",
         Boolean(flippedRef.current[player.action]),
         1.0,
         player.hp,
@@ -1321,12 +1388,29 @@ export function PixelSandbox() {
             </span>
             <span>Attack</span>
             <span className="rounded border border-[var(--border-ink)] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]">
+              U
+            </span>
+            <span>Kick</span>
+            <span className="rounded border border-[var(--border-ink)] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]">
+              Shift/L
+            </span>
+            <span>Dash</span>
+            <span className="rounded border border-[var(--border-ink)] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]">
               K
             </span>
             <span>Guard</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                virtualActionRef.current = "dash";
+              }}
+              className="rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
+            >
+              Dash
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1344,6 +1428,15 @@ export function PixelSandbox() {
               className="rounded border-[1.5px] border-[#18181b] bg-[#2563eb] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[#1d4ed8]"
             >
               Attack
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                virtualActionRef.current = "kick";
+              }}
+              className="rounded border-[1.5px] border-[#18181b] bg-[#18181b] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[#27272a]"
+            >
+              Kick
             </button>
             <button
               type="button"
