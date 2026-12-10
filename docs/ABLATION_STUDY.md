@@ -24,6 +24,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E12** | Isolasi Sel & Bleed | Gutter ±12% polos vs **Cell-Isolation Prompt + Gutter ±18% + Border-Bleed Pruning** | 100% utuh | Bebas artefak tepi | Efek slash tidak bocor ke frame sebelah | **\$0.000 overhead** | Ditingkatkan di E13 |
 | **E13** | **Uncut VFX Ownership** | Rigid vertical crop vs **Row-Level Connected-Component Ownership + 65–70% Scale Headroom** | **100% utuh** | **Tajam & bersih** | **Efek slash/trail 100% utuh (tidak terpotong) & 0% bleed** | **\$0.000 overhead** | **Aktif** |
 | **E14** | **Character Library & Package** | Upload ulang tiap animasi vs **Persistent Character Library (`characters` SQLite) + 1-Click ZIP Package** | Konsisten 1 referensi | Identik | Multi-animasi terstruktur per karakter | **\$0.000 overhead** | **Aktif** |
+| **E15** | **Extra-Character Row Guard** | Fixed `cols` bucket vs **Body-Cluster-First Detection (`area >= 30%`, `height >= 68%`) + Even Sampling** | **1 karakter / frame** | **Tajam & bersih** | **Mencegah 2 karakter gabung di 1 frame + VFX utuh** | **\$0.000 overhead** | **Aktif** |
 
 ---
 
@@ -124,3 +125,11 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   2. **Reuse Tanpa Re-Upload**: `POST /api/generate` menerima `character_id` langsung, otomatis memuat gambar referensi & `body_type` tersimpan dari disk lokal.
   3. **Game-Ready Package Export (`GET /api/characters/{id}/package.zip`)**: mengemas seluruh animasi milik satu karakter ke dalam 1 file `.zip` terstruktur (`manifest.json`, `reference.png`, serta sub-folder per animasi berisi `spritesheet.png`, `spritesheet.json`, `preview.gif`, `contact_sheet.png`, dan `frame_00..NN.png`).
 - **Hasil**: Pengguna cukup menyimpan karakter sekali (mis. `HoverBot`), membuat banyak animasi (idle, run, jump, cheer), memfilter riwayat per karakter, dan mengunduh seluruh paket animasi karakter tersebut dalam 1 klik.
+
+### E15 — Ablasi Deteksi Tubuh Karakter per Baris (*Body-Cluster-First Slicing*)
+- **Observasi Kegagalan**: Pada generasi `4×4` (16 frame), model AI sesekali menggambar **5 karakter pada 1 baris** (seperti terverifikasi pada job `c19d14519e` baris 0). Slicing berbasis 4 bucket kolom tetap membuat 2 karakter sekaligus masuk ke `frame_01.png` (lebar `387px`).
+- **Intervensi**:
+  1. **Body-Cluster Detection (`_extract_row_frames_uncut`)**: mengidentifikasi tubuh karakter utama per baris dengan syarat ganda `area >= 0.30 * max_area` dan tinggi vertikal `comp_h >= 0.68 * max_h` (sehingga ledakan sihir/VFX melayang tidak salah dikenali sebagai tubuh karakter terpisah).
+  2. **Nearest-Body VFX Attachment**: seluruh partikel, bola energi, dan busur *slash* yang terpisah ditempelkan ke tubuh karakter terdekat secara utuh.
+  3. **Evenly-Spaced Single-Character Selection**: jika jumlah karakter terdeteksi `K > cols` (mis. 5 karakter di baris 4-kolom), slicer memilih tepat `cols` frame karakter tunggal secara merata tanpa pernah menggabungkan 2 karakter ke 1 frame.
+- **Hasil**: Re-slicing langsung pada `c19d14519e/raw_sheet.png` mengubah `frame_01.png` dari `387px` (2 karakter) menjadi `141px` (1 karakter bersih), seluruh 16 frame memiliki tinggi konsisten `167–194px`, dan ledakan sihir hijau Frame 6–9 tetap 100% utuh.

@@ -103,7 +103,7 @@ def _extract_row_frames_uncut(
     cols: int,
     bg_tolerance: int,
 ) -> list[Image.Image]:
-    """Slice a row band using component ownership so wide slash/trail arcs stay 100% uncut."""
+    """Slice a row band using body-cluster detection so each frame has 1 character and uncut VFX."""
     x_splits = _find_gutters(row_band, cols, axis=1, tol=bg_tolerance)
     try:
         row_res = extract_character(row_band, method="auto", tolerance=bg_tolerance)
@@ -114,7 +114,93 @@ def _extract_row_frames_uncut(
     alpha = row_arr[:, :, 3] > 16
     h, w = alpha.shape
     components = _label_components(alpha)
+    if not components:
+        return [Image.new("RGBA", (16, 16), (0, 0, 0, 0)) for _ in range(cols)]
+
     cell_w = w / max(1, cols)
+
+    # 1. Identify primary character body clusters (tall & large components, excluding floating VFX blasts)
+    max_area = max(c["area"] for c in components)
+    max_h = max(c["bbox"][3] - c["bbox"][1] for c in components)
+    body_candidates: list[dict[str, Any]] = []
+    small_components: list[dict[str, Any]] = []
+    for comp in components:
+        min_x, min_y, max_x, max_y = comp["bbox"]
+        comp_w = max_x - min_x
+        comp_h = max_y - min_y
+        if comp["area"] >= max_area * 0.30 and comp_h >= max_h * 0.68 and comp_w <= cell_w * 1.35:
+            body_candidates.append(comp)
+        else:
+            small_components.append(comp)
+
+    # Sort detected character bodies left-to-right and merge overlapping sub-parts of the same body
+    body_candidates.sort(key=lambda c: (c["bbox"][0] + c["bbox"][2]) / 2.0)
+    merged_bodies: list[dict[str, Any]] = []
+    for comp in body_candidates:
+        if not merged_bodies:
+            merged_bodies.append({"bbox": list(comp["bbox"]), "comps": [comp]})
+            continue
+        prev = merged_bodies[-1]
+        prev_cx = (prev["bbox"][0] + prev["bbox"][2]) / 2.0
+        cur_cx = (comp["bbox"][0] + comp["bbox"][2]) / 2.0
+        # Merge only if horizontally overlapping significantly (e.g. detached head/hat of same character)
+        overlap = min(prev["bbox"][2], comp["bbox"][2]) - max(prev["bbox"][0], comp["bbox"][0])
+        min_w = min(prev["bbox"][2] - prev["bbox"][0], comp["bbox"][2] - comp["bbox"][0])
+        if overlap > min_w * 0.35 or abs(cur_cx - prev_cx) < cell_w * 0.30:
+            prev["bbox"][0] = min(prev["bbox"][0], comp["bbox"][0])
+            prev["bbox"][1] = min(prev["bbox"][1], comp["bbox"][1])
+            prev["bbox"][2] = max(prev["bbox"][2], comp["bbox"][2])
+            prev["bbox"][3] = max(prev["bbox"][3], comp["bbox"][3])
+            prev["comps"].append(comp)
+        else:
+            merged_bodies.append({"bbox": list(comp["bbox"]), "comps": [comp]})
+
+    # 2. If we cleanly detected >= cols distinct character bodies, assign VFX to nearest body!
+    if len(merged_bodies) >= cols:
+        cluster_arrays = [np.zeros((h, w, 4), dtype=np.uint8) for _ in range(len(merged_bodies))]
+        for idx, body in enumerate(merged_bodies):
+            for comp in body["comps"]:
+                for py, px in comp["pixels"]:
+                    cluster_arrays[idx][py, px] = row_arr[py, px]
+
+        # Attach every smaller VFX / spark / detached weapon piece to its nearest character body
+        for comp in small_components:
+            min_x, _min_y, max_x, _max_y = comp["bbox"]
+            comp_mid = (min_x + max_x) / 2.0
+            best_idx = 0
+            best_dist = float("inf")
+            for idx, body in enumerate(merged_bodies):
+                bx0, _by0, bx1, _by1 = body["bbox"]
+                if bx0 <= comp_mid <= bx1:
+                    dist = 0.0
+                else:
+                    dist = min(abs(comp_mid - bx0), abs(comp_mid - bx1))
+                if dist < best_dist:
+                    best_dist = dist
+                    best_idx = idx
+            for py, px in comp["pixels"]:
+                cluster_arrays[best_idx][py, px] = row_arr[py, px]
+
+        # If AI accidentally drew extra characters in this row (e.g. 5 in a 4-col row),
+        # select `cols` evenly-spaced single-character frames rather than merging 2 into 1.
+        if len(cluster_arrays) > cols:
+            if cols == 1:
+                chosen_indices = [0]
+            else:
+                chosen_indices = [
+                    round(i * (len(cluster_arrays) - 1) / (cols - 1))
+                    for i in range(cols)
+                ]
+            cluster_arrays = [cluster_arrays[i] for i in chosen_indices]
+
+        frames: list[Image.Image] = []
+        for arr in cluster_arrays:
+            frame_im = Image.fromarray(arr, mode="RGBA")
+            bbox = frame_im.getbbox()
+            frames.append(frame_im.crop(bbox) if bbox else Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
+        return frames
+
+    # 3. Fallback when characters are fused or fewer than cols: column-gutter ownership slicing
     col_centers = [(x_splits[c] + x_splits[c + 1]) / 2.0 for c in range(cols)]
 
     def _col_for_x(x: int) -> int:
@@ -123,9 +209,7 @@ def _extract_row_frames_uncut(
                 return c
         return cols - 1
 
-    # Assign each component to its owning column without chopping wide slashes/trails.
     owned_arrays = [np.zeros((h, w, 4), dtype=np.uint8) for _ in range(cols)]
-
     for comp in components:
         min_x, _min_y, max_x, _max_y = comp["bbox"]
         comp_w = max_x - min_x
@@ -133,16 +217,13 @@ def _extract_row_frames_uncut(
         for _py, px in comp["pixels"]:
             col_counts[_col_for_x(px)] += 1
 
-        # Detect if two distinct characters physically fused across a gutter
         heavy_cols = [c for c, cnt in enumerate(col_counts) if cnt >= comp["area"] * 0.28]
         if len(heavy_cols) >= 2 and comp_w > cell_w * 1.25:
-            # Split fused characters along gutter boundaries
             for py, px in comp["pixels"]:
                 c = _col_for_x(px)
                 owned_arrays[c][py, px] = row_arr[py, px]
             continue
 
-        # Otherwise keep the entire component 100% intact in its primary owning column!
         best_col = int(np.argmax(col_counts))
         if col_counts[best_col] == 0:
             mid_x = (min_x + max_x) / 2.0
@@ -150,7 +231,7 @@ def _extract_row_frames_uncut(
         for py, px in comp["pixels"]:
             owned_arrays[best_col][py, px] = row_arr[py, px]
 
-    frames: list[Image.Image] = []
+    frames = []
     for c in range(cols):
         frame_im = Image.fromarray(owned_arrays[c], mode="RGBA")
         bbox = frame_im.getbbox()

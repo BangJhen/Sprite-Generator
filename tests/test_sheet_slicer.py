@@ -13,6 +13,19 @@ from sprite_generator.sheet_slicer import _extract_row_frames_uncut, _remove_bor
 
 
 class SheetSlicerTests(unittest.TestCase):
+    def test_row_with_extra_ai_character_never_merges_two_characters_into_one_frame(self) -> None:
+        # AI accidentally drew 5 characters in a 4-column row (400x100)
+        row = Image.new("RGB", (400, 100), (255, 255, 255))
+        d = ImageDraw.Draw(row)
+        for cx in (40, 120, 200, 280, 360):
+            d.rectangle((cx - 14, 15, cx + 14, 90), fill=(40, 80, 180))
+
+        frames = _extract_row_frames_uncut(row.convert("RGBA"), cols=4, bg_tolerance=28)
+        self.assertEqual(len(frames), 4)
+        for fr in frames:
+            # Each frame must contain exactly 1 character (~29px wide), never 2 merged (~110px)
+            self.assertLessEqual(fr.width, 40)
+
     def test_row_ownership_slicing_keeps_wide_slash_uncut_with_zero_neighbor_bleed(self) -> None:
         # 2-column row band (200x100): nominal split is at x=100
         row = Image.new("RGB", (200, 100), (255, 255, 255))
