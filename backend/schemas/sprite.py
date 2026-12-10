@@ -42,9 +42,30 @@ class ConfigResponse(BaseModel):
     presets: list[AnimationPreset]
 
 
+class CharacterRecord(BaseModel):
+    character_id: str
+    name: str
+    body_type: BodyType = "auto"
+    image_filename: str
+    image_url: str
+    created_at: str
+    animation_count: int = 0
+
+
+class CharacterListResponse(BaseModel):
+    items: list[CharacterRecord]
+
+
+class DeleteCharacterResponse(BaseModel):
+    deleted: bool
+    character_id: str
+
+
 class GenerateResponse(BaseModel):
     job_id: str
     created_at: str
+    character_id: str | None = None
+    character_name: str | None = None
     label: str
     prompt: str
     model: str

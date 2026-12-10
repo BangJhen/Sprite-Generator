@@ -11,6 +11,8 @@ import {
 } from "react";
 import {
   assetUrl,
+  createCharacterRecord,
+  deleteCharacterRecord,
   deleteHistoryRecord,
   FALLBACK_MODELS,
   FALLBACK_PRESETS,
@@ -19,6 +21,7 @@ import {
   requestSpriteGeneration,
   type AnimationPreset,
   type BodyType,
+  type CharacterRecord,
   type FrameCountOption,
   type GenerateResult,
   type HealthResponse,
@@ -30,6 +33,9 @@ export type FacingDirection = "right" | "left" | "front";
 interface StudioState {
   file: File | null;
   previewUrl: string | null;
+  selectedCharacter: CharacterRecord | null;
+  characters: CharacterRecord[];
+  isSavingCharacter: boolean;
   prompt: string;
   activePresetId: string | null;
   modelId: string;
@@ -48,6 +54,9 @@ interface StudioState {
 
 interface StudioActions {
   selectFile: (file: File | null) => void;
+  selectCharacter: (character: CharacterRecord | null) => void;
+  saveCurrentAsCharacter: (name: string) => Promise<void>;
+  deleteCharacter: (characterId: string) => Promise<void>;
   setPrompt: (value: string) => void;
   applyPreset: (preset: AnimationPreset) => void;
   setModelId: (id: string) => void;
@@ -93,6 +102,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterRecord | null>(null);
+  const [characters, setCharacters] = useState<CharacterRecord[]>([]);
+  const [isSavingCharacter, setIsSavingCharacter] = useState<boolean>(false);
   const [prompt, setPromptState] = useState<string>(FALLBACK_PRESETS[0].prompt);
   const [activePresetId, setActivePresetId] = useState<string | null>(
     FALLBACK_PRESETS[0].id
@@ -122,6 +134,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setHealth(data.health);
       setModels(data.models);
       setPresets(data.presets);
+      setCharacters(data.characters);
       if (data.history.length > 0) {
         setHistory(data.history);
       }
@@ -148,10 +161,64 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const selectFile = useCallback((nextFile: File | null) => {
     setError(null);
+    setSelectedCharacter(null);
     setFile(nextFile);
     setPreviewUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
+      if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
       return nextFile ? URL.createObjectURL(nextFile) : null;
+    });
+  }, []);
+
+  const selectCharacter = useCallback((character: CharacterRecord | null) => {
+    setError(null);
+    setSelectedCharacter(character);
+    setFile(null);
+    setPreviewUrl((prev) => {
+      if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      return character ? assetUrl(character.image_url) : null;
+    });
+    if (character) {
+      setBodyType(character.body_type);
+    }
+  }, []);
+
+  const saveCurrentAsCharacter = useCallback(
+    async (name: string) => {
+      if (!file || !name.trim() || isSavingCharacter) return;
+      setError(null);
+      setIsSavingCharacter(true);
+      try {
+        const saved = await createCharacterRecord({
+          name: name.trim(),
+          bodyType,
+          file,
+        });
+        setCharacters((prev) => [saved, ...prev]);
+        setSelectedCharacter(saved);
+        setFile(null);
+        setPreviewUrl((prev) => {
+          if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+          return assetUrl(saved.image_url);
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to save character.");
+      } finally {
+        setIsSavingCharacter(false);
+      }
+    },
+    [file, bodyType, isSavingCharacter]
+  );
+
+  const deleteCharacter = useCallback(async (characterId: string) => {
+    const ok = await deleteCharacterRecord(characterId);
+    if (!ok) return;
+    setCharacters((prev) => prev.filter((c) => c.character_id !== characterId));
+    setSelectedCharacter((prev) => {
+      if (prev?.character_id === characterId) {
+        setPreviewUrl(null);
+        return null;
+      }
+      return prev;
     });
   }, []);
 
@@ -174,10 +241,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [models, modelId]
   );
 
-  const canGenerate = Boolean(file && prompt.trim().length > 0 && !isGenerating);
+  const canGenerate = Boolean(
+    (file || selectedCharacter) && prompt.trim().length > 0 && !isGenerating
+  );
 
   const generate = useCallback(async () => {
-    if (!file || !prompt.trim() || isGenerating) return;
+    if ((!file && !selectedCharacter) || !prompt.trim() || isGenerating) return;
     setError(null);
     setIsGenerating(true);
     setElapsedSeconds(0);
@@ -190,7 +259,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     try {
       const label = activePresetId ?? "custom_anim";
       const data = await requestSpriteGeneration({
-        file,
+        file: selectedCharacter ? null : file,
+        characterId: selectedCharacter?.character_id ?? null,
         prompt: prompt.trim(),
         model: selectedModel.id,
         provider: selectedModel.provider,
@@ -202,6 +272,15 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       });
       setResult(data);
       setHistory((prev) => [data, ...prev.filter((h) => h.job_id !== data.job_id)]);
+      if (data.character_id && !data.cached) {
+        setCharacters((prev) =>
+          prev.map((c) =>
+            c.character_id === data.character_id
+              ? { ...c, animation_count: c.animation_count + 1 }
+              : c
+          )
+        );
+      }
       if (!data.cached && data.cost_usd) {
         setTotalCostUsd((prev) => Number((prev + (data.cost_usd ?? 0)).toFixed(4)));
       }
@@ -214,7 +293,18 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
       setIsGenerating(false);
     }
-  }, [file, prompt, isGenerating, activePresetId, selectedModel, facing, bodyType, fps, frameCount]);
+  }, [
+    file,
+    selectedCharacter,
+    prompt,
+    isGenerating,
+    activePresetId,
+    selectedModel,
+    facing,
+    bodyType,
+    fps,
+    frameCount,
+  ]);
 
   const mirrorCurrent = useCallback(async () => {
     if (!result || isMirroring || isGenerating) return;
@@ -278,6 +368,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       state: {
         file,
         previewUrl,
+        selectedCharacter,
+        characters,
+        isSavingCharacter,
         prompt,
         activePresetId,
         modelId,
@@ -295,6 +388,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       },
       actions: {
         selectFile,
+        selectCharacter,
+        saveCurrentAsCharacter,
+        deleteCharacter,
         setPrompt,
         applyPreset,
         setModelId,
@@ -319,6 +415,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [
       file,
       previewUrl,
+      selectedCharacter,
+      characters,
+      isSavingCharacter,
       prompt,
       activePresetId,
       modelId,
@@ -334,6 +433,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       history,
       totalCostUsd,
       selectFile,
+      selectCharacter,
+      saveCurrentAsCharacter,
+      deleteCharacter,
       setPrompt,
       applyPreset,
       generate,

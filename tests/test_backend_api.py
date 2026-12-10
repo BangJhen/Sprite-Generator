@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import io
+import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -133,6 +135,78 @@ class BackendApiTests(unittest.TestCase):
             data={"prompt": "run", "facing": "right", "fps": "10", "frame_count": "24"},
         )
         self.assertEqual(bad_frames.status_code, 400)
+
+    def test_character_library_reuse_without_reupload_and_zip_package(self) -> None:
+        buf = io.BytesIO()
+        Image.new("RGBA", (32, 32), (60, 180, 120, 255)).save(buf, format="PNG")
+        img_bytes = buf.getvalue()
+
+        def fake_gen(image_path: Path, action: str, output_dir: Path, **kwargs):
+            for i in range(8):
+                Image.new("RGBA", (32, 32), (60, 180, 120, 255)).save(output_dir / f"frame_{i:02}.png")
+            Image.new("RGBA", (256, 32), (60, 180, 120, 255)).save(output_dir / "spritesheet.png")
+            (output_dir / "spritesheet.json").write_text('{"frames":{}}', encoding="utf-8")
+            return {"frame_count": 8}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            test_db = tmp_dir / "test_chars.db"
+            with (
+                patch("backend.db.sqlite.HISTORY_DB_PATH", test_db),
+                patch("backend.services.storage.STUDIO_OUTPUT_DIR", tmp_dir),
+                patch("backend.services.sprite_service.generate_and_slice_sprite_sheet", side_effect=fake_gen),
+            ):
+                created = self.client.post(
+                    "/api/characters",
+                    files={"image": ("hoverbot.png", img_bytes, "image/png")},
+                    data={"name": "HoverBot", "body_type": "non_humanoid"},
+                )
+                self.assertEqual(created.status_code, 200)
+                char = created.json()
+                char_id = char["character_id"]
+                self.assertEqual(char["name"], "HoverBot")
+                self.assertEqual(char["body_type"], "non_humanoid")
+
+                # Generate using ONLY character_id (no image upload!)
+                gen = self.client.post(
+                    "/api/generate",
+                    data={
+                        "character_id": char_id,
+                        "prompt": "gentle hover idle",
+                        "model": "google/flash-image-2.5",
+                        "facing": "right",
+                        "body_type": "non_humanoid",
+                        "fps": "10",
+                        "label": "idle",
+                    },
+                )
+                self.assertEqual(gen.status_code, 200)
+                self.assertEqual(gen.json()["character_id"], char_id)
+                self.assertEqual(gen.json()["character_name"], "HoverBot")
+
+                # Character list should reflect animation_count == 1
+                chars_list = self.client.get("/api/characters").json()["items"]
+                self.assertEqual(len(chars_list), 1)
+                self.assertEqual(chars_list[0]["animation_count"], 1)
+
+                # Download character animation package ZIP
+                pkg = self.client.get(f"/api/characters/{char_id}/package.zip")
+                self.assertEqual(pkg.status_code, 200)
+                self.assertEqual(pkg.headers["content-type"], "application/zip")
+                with zipfile.ZipFile(io.BytesIO(pkg.content), "r") as zf:
+                    names = set(zf.namelist())
+                    self.assertIn("manifest.json", names)
+                    self.assertIn("reference.png", names)
+                    self.assertIn("idle_right/spritesheet.png", names)
+                    self.assertIn("idle_right/frame_00.png", names)
+                    manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+                    self.assertEqual(manifest["name"], "HoverBot")
+                    self.assertEqual(manifest["animation_count"], 1)
+
+                # Delete character
+                deleted = self.client.delete(f"/api/characters/{char_id}")
+                self.assertEqual(deleted.status_code, 200)
+                self.assertTrue(deleted.json()["deleted"])
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E11** | Densitas Grid Frame | Tetap 8F (`4×2`) vs **Konfigurabel `8F` (`4×2`) / `12F` (`4×3`) / `16F` (`4×4`)** | Konsisten (8–12F terbaik) | Tajam hingga 16F (~316×212px/sel) | Lebih mulus pada 12F & 16F | **\$0.039 (tetap 1 call)** | **Aktif** |
 | **E12** | Isolasi Sel & Bleed | Gutter ±12% polos vs **Cell-Isolation Prompt + Gutter ±18% + Border-Bleed Pruning** | 100% utuh | Bebas artefak tepi | Efek slash tidak bocor ke frame sebelah | **\$0.000 overhead** | Ditingkatkan di E13 |
 | **E13** | **Uncut VFX Ownership** | Rigid vertical crop vs **Row-Level Connected-Component Ownership + 65–70% Scale Headroom** | **100% utuh** | **Tajam & bersih** | **Efek slash/trail 100% utuh (tidak terpotong) & 0% bleed** | **\$0.000 overhead** | **Aktif** |
+| **E14** | **Character Library & Package** | Upload ulang tiap animasi vs **Persistent Character Library (`characters` SQLite) + 1-Click ZIP Package** | Konsisten 1 referensi | Identik | Multi-animasi terstruktur per karakter | **\$0.000 overhead** | **Aktif** |
 
 ---
 
@@ -115,3 +116,11 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   1. **Row-Level Component Ownership (`_extract_row_frames_uncut`)**: ekstraksi alpha dan pelabelan *4-connected components* dilakukan pada 1 baris penuh (`row_band`) sebelum pemisahan kolom. Setiap komponen utuh (termasuk busur *slash* / *trail* yang ujungnya melampaui batas nominal) dialokasikan 100% ke kolom pemilik mayoritas pikselnya tanpa dipotong, kecuali jika dua karakter benar-benar menyatu secara fisik lintas kolom.
   2. **Prompt Scale Headroom**: menginstruksikan skala karakter **~65–70% tinggi sel** agar ruang untuk efek *slash*, senjata panjang, dan *motion trail* cukup lega untuk tampil penuh dan tidak terpotong sejak tahap generasi.
 - **Hasil**: Diuji secara otomatis pada `test_row_ownership_slicing_keeps_wide_slash_uncut_with_zero_neighbor_bleed` — efek *slash* yang melampaui batas nominal 18px tetap 100% utuh di Frame 0 (lebar ≥ 85px) dengan 0 piksel cyan bocor ke Frame 1.
+
+### E14 — Character Library Persisten & Export Animation Package (ZIP) per Karakter
+- **Masalah**: Sebelumnya pengguna harus mengunggah ulang file PNG karakter setiap ingin membuat animasi baru dan mengunduh file satu per satu secara terpisah.
+- **Intervensi**:
+  1. **Tabel `characters` di SQLite** + relasi `character_id` / `character_name` pada `generation_history` (dengan auto-migrasi skema aman).
+  2. **Reuse Tanpa Re-Upload**: `POST /api/generate` menerima `character_id` langsung, otomatis memuat gambar referensi & `body_type` tersimpan dari disk lokal.
+  3. **Game-Ready Package Export (`GET /api/characters/{id}/package.zip`)**: mengemas seluruh animasi milik satu karakter ke dalam 1 file `.zip` terstruktur (`manifest.json`, `reference.png`, serta sub-folder per animasi berisi `spritesheet.png`, `spritesheet.json`, `preview.gif`, `contact_sheet.png`, dan `frame_00..NN.png`).
+- **Hasil**: Pengguna cukup menyimpan karakter sekali (mis. `HoverBot`), membuat banyak animasi (idle, run, jump, cheer), memfilter riwayat per karakter, dan mengunduh seluruh paket animasi karakter tersebut dalam 1 klik.

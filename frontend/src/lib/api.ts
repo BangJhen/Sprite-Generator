@@ -29,9 +29,21 @@ export interface HealthResponse {
   fal_configured: boolean;
 }
 
+export interface CharacterRecord {
+  character_id: string;
+  name: string;
+  body_type: BodyType;
+  image_filename: string;
+  image_url: string;
+  created_at: string;
+  animation_count: number;
+}
+
 export interface GenerateResult {
   job_id: string;
   created_at: string;
+  character_id?: string | null;
+  character_name?: string | null;
   label: string;
   prompt: string;
   model: string;
@@ -151,14 +163,16 @@ export async function fetchStudioBootstrap(): Promise<{
   health: HealthResponse | null;
   models: ModelOption[];
   presets: AnimationPreset[];
+  characters: CharacterRecord[];
   history: GenerateResult[];
   totalCostUsd: number;
 }> {
   try {
-    const [healthRes, configRes, historyRes] = await Promise.all([
+    const [healthRes, configRes, charsRes, historyRes] = await Promise.all([
       fetch(`${API_BASE}/api/health`),
       fetch(`${API_BASE}/api/config`),
-      fetch(`${API_BASE}/api/history?limit=30`),
+      fetch(`${API_BASE}/api/characters`),
+      fetch(`${API_BASE}/api/history?limit=50`),
     ]);
     const health = healthRes.ok ? ((await healthRes.json()) as HealthResponse) : null;
     const cfg = configRes.ok
@@ -166,6 +180,9 @@ export async function fetchStudioBootstrap(): Promise<{
           models?: ModelOption[];
           presets?: AnimationPreset[];
         })
+      : null;
+    const chars = charsRes.ok
+      ? ((await charsRes.json()) as { items?: CharacterRecord[] })
       : null;
     const hist = historyRes.ok
       ? ((await historyRes.json()) as {
@@ -177,6 +194,7 @@ export async function fetchStudioBootstrap(): Promise<{
       health,
       models: cfg?.models?.length ? cfg.models : FALLBACK_MODELS,
       presets: cfg?.presets?.length ? cfg.presets : FALLBACK_PRESETS,
+      characters: chars?.items ?? [],
       history: hist?.items ?? [],
       totalCostUsd: hist?.total_cost_usd ?? 0,
     };
@@ -185,10 +203,41 @@ export async function fetchStudioBootstrap(): Promise<{
       health: null,
       models: FALLBACK_MODELS,
       presets: FALLBACK_PRESETS,
+      characters: [],
       history: [],
       totalCostUsd: 0,
     };
   }
+}
+
+export async function createCharacterRecord(params: {
+  name: string;
+  bodyType: BodyType;
+  file: File;
+}): Promise<CharacterRecord> {
+  const form = new FormData();
+  form.append("name", params.name);
+  form.append("body_type", params.bodyType);
+  form.append("image", params.file);
+  const res = await fetch(`${API_BASE}/api/characters`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to save character (${res.status})`);
+  }
+  return (await res.json()) as CharacterRecord;
+}
+
+export async function deleteCharacterRecord(characterId: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/api/characters/${encodeURIComponent(characterId)}`, {
+    method: "DELETE",
+  });
+  return res.ok;
+}
+
+export function characterPackageUrl(characterId: string): string {
+  return `${API_BASE}/api/characters/${encodeURIComponent(characterId)}/package.zip`;
 }
 
 export async function mirrorHistoryRecord(jobId: string): Promise<GenerateResult> {
@@ -209,7 +258,8 @@ export async function deleteHistoryRecord(jobId: string): Promise<boolean> {
 }
 
 export async function requestSpriteGeneration(params: {
-  file: File;
+  file?: File | null;
+  characterId?: string | null;
   prompt: string;
   model: string;
   provider: string;
@@ -220,7 +270,12 @@ export async function requestSpriteGeneration(params: {
   label: string;
 }): Promise<GenerateResult> {
   const form = new FormData();
-  form.append("image", params.file);
+  if (params.file) {
+    form.append("image", params.file);
+  }
+  if (params.characterId) {
+    form.append("character_id", params.characterId);
+  }
   form.append("prompt", params.prompt);
   form.append("model", params.model);
   form.append("provider", params.provider);

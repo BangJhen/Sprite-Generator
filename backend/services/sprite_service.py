@@ -56,6 +56,8 @@ def run_sprite_generation(
     fps: int,
     label: str,
     frame_count: int = 8,
+    character_id: str | None = None,
+    character_name: str | None = None,
     force_regenerate: bool = False,
 ) -> GenerateResponse:
     """Persist reference image, return cached hit ($0) when available, else generate + save."""
@@ -107,6 +109,8 @@ def run_sprite_generation(
     response = GenerateResponse(
         job_id=job_id,
         created_at=created_at,
+        character_id=character_id,
+        character_name=character_name,
         label=safe_label,
         prompt=clean_prompt,
         model=model,
@@ -237,6 +241,8 @@ def mirror_sprite_job(source_job_id: str) -> GenerateResponse:
     response = GenerateResponse(
         job_id=new_job_id,
         created_at=datetime.now(timezone.utc).isoformat(),
+        character_id=src.get("character_id"),
+        character_name=src.get("character_name"),
         label=new_label,
         prompt=src["prompt"],
         model=src["model"],

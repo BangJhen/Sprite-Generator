@@ -11,10 +11,23 @@ from typing import Any, Iterator
 from ..core.config import HISTORY_DB_PATH
 
 
+CREATE_CHARACTERS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS characters (
+    character_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    body_type TEXT NOT NULL DEFAULT 'auto',
+    image_filename TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+"""
+
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS generation_history (
     job_id TEXT PRIMARY KEY,
     created_at TEXT NOT NULL,
+    character_id TEXT,
+    character_name TEXT,
     label TEXT NOT NULL,
     prompt TEXT NOT NULL,
     model TEXT NOT NULL,
@@ -52,6 +65,7 @@ def _connect(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
 
 
 def _ensure_schema(conn: sqlite3.Connection) -> None:
+    conn.execute(CREATE_CHARACTERS_TABLE_SQL)
     conn.execute(CREATE_TABLE_SQL)
     cols = {row["name"] for row in conn.execute("PRAGMA table_info(generation_history)").fetchall()}
     if "body_type" not in cols:
@@ -62,6 +76,10 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE generation_history ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
     if "cache_key" not in cols:
         conn.execute("ALTER TABLE generation_history ADD COLUMN cache_key TEXT NOT NULL DEFAULT ''")
+    if "character_id" not in cols:
+        conn.execute("ALTER TABLE generation_history ADD COLUMN character_id TEXT")
+    if "character_name" not in cols:
+        conn.execute("ALTER TABLE generation_history ADD COLUMN character_name TEXT")
 
 
 def init_db(db_path: Path | None = None) -> Path:
@@ -90,19 +108,21 @@ def insert_history(record: dict[str, Any], cache_key: str = "", db_path: Path | 
         conn.execute(
             """
             INSERT OR REPLACE INTO generation_history (
-                job_id, created_at, label, prompt, model, provider, facing, body_type,
-                fps, frame_count, elapsed_seconds, cost_usd, source, cache_key,
+                job_id, created_at, character_id, character_name, label, prompt, model, provider,
+                facing, body_type, fps, frame_count, elapsed_seconds, cost_usd, source, cache_key,
                 reference_filename, reference_url, preview_gif_url, contact_sheet_url,
                 spritesheet_url, spritesheet_json_url, raw_sheet_url, frame_urls_json
             ) VALUES (
-                :job_id, :created_at, :label, :prompt, :model, :provider, :facing, :body_type,
-                :fps, :frame_count, :elapsed_seconds, :cost_usd, :source, :cache_key,
+                :job_id, :created_at, :character_id, :character_name, :label, :prompt, :model, :provider,
+                :facing, :body_type, :fps, :frame_count, :elapsed_seconds, :cost_usd, :source, :cache_key,
                 :reference_filename, :reference_url, :preview_gif_url, :contact_sheet_url,
                 :spritesheet_url, :spritesheet_json_url, :raw_sheet_url, :frame_urls_json
             )
             """,
             {
                 **record,
+                "character_id": record.get("character_id"),
+                "character_name": record.get("character_name"),
                 "body_type": record.get("body_type", "auto"),
                 "cost_usd": float(record.get("cost_usd", 0.0)),
                 "source": record.get("source", "api"),
@@ -137,18 +157,88 @@ def get_total_cost_usd(db_path: Path | None = None) -> float:
     return round(float(row["total"]) if row is not None else 0.0, 4)
 
 
-def list_history(limit: int = 30, db_path: Path | None = None) -> list[dict[str, Any]]:
+def list_history(
+    limit: int = 30,
+    character_id: str | None = None,
+    db_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    with _connect(db_path) as conn:
+        _ensure_schema(conn)
+        if character_id:
+            rows = conn.execute(
+                """
+                SELECT * FROM generation_history
+                WHERE character_id = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (character_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM generation_history
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+def insert_character(record: dict[str, Any], db_path: Path | None = None) -> None:
+    with _connect(db_path) as conn:
+        _ensure_schema(conn)
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO characters (
+                character_id, name, body_type, image_filename, image_url, created_at
+            ) VALUES (
+                :character_id, :name, :body_type, :image_filename, :image_url, :created_at
+            )
+            """,
+            record,
+        )
+        conn.commit()
+
+
+def list_characters(db_path: Path | None = None) -> list[dict[str, Any]]:
     with _connect(db_path) as conn:
         _ensure_schema(conn)
         rows = conn.execute(
             """
-            SELECT * FROM generation_history
-            ORDER BY created_at DESC
-            LIMIT ?
-            """,
-            (limit,),
+            SELECT c.*, COUNT(h.job_id) AS animation_count
+            FROM characters c
+            LEFT JOIN generation_history h ON h.character_id = c.character_id
+            GROUP BY c.character_id
+            ORDER BY c.created_at DESC
+            """
         ).fetchall()
-    return [_row_to_dict(r) for r in rows]
+    return [dict(r) for r in rows]
+
+
+def get_character(character_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
+    with _connect(db_path) as conn:
+        _ensure_schema(conn)
+        row = conn.execute(
+            """
+            SELECT c.*, COUNT(h.job_id) AS animation_count
+            FROM characters c
+            LEFT JOIN generation_history h ON h.character_id = c.character_id
+            WHERE c.character_id = ?
+            GROUP BY c.character_id
+            """,
+            (character_id,),
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def delete_character(character_id: str, db_path: Path | None = None) -> bool:
+    with _connect(db_path) as conn:
+        _ensure_schema(conn)
+        cur = conn.execute("DELETE FROM characters WHERE character_id = ?", (character_id,))
+        conn.commit()
+        return cur.rowcount > 0
 
 
 def get_history(job_id: str, db_path: Path | None = None) -> dict[str, Any] | None:

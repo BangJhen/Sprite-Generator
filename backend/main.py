@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .core.config import ALLOWED_ORIGINS, ALLOWED_ORIGIN_REGEX, refresh_env
 from .db.sqlite import init_db
-from .routers import history, sprites, system
+from .routers import characters, history, sprites, system
 from .services.storage import ensure_output_root
 
 
@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
 
     application.mount("/files", StaticFiles(directory=str(output_dir)), name="files")
     application.include_router(system.router)
+    application.include_router(characters.router)
     application.include_router(sprites.router)
     application.include_router(history.router)
     return application
