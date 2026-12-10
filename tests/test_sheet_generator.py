@@ -98,6 +98,24 @@ class SheetGeneratorTests(unittest.TestCase):
             self.assertEqual(res["frame_count"], 8)
             self.assertTrue((out_dir / "spritesheet.png").exists())
 
+    def test_together_dimensions_satisfy_pixel_bounds(self) -> None:
+        from sprite_generator.sheet_generator import _resolve_together_dimensions
+
+        models = [
+            "google/flash-image-2.5",
+            "google/flash-image-3.1",
+            "openai/gpt-image-2",
+            "ByteDance-Seed/Seedream-4.0",
+            "black-forest-labs/FLUX.2-dev",
+            "Wan-AI/Wan2.1",
+        ]
+        for model in models:
+            for cols, rows in ((4, 2), (4, 3), (4, 4)):
+                w, h = _resolve_together_dimensions(model, cols=cols, rows=rows)
+                pixels = w * h
+                self.assertGreaterEqual(pixels, 921600, f"{model} ({cols}x{rows}) below 921600 px")
+                self.assertLessEqual(pixels, 16777216, f"{model} ({cols}x{rows}) above 16777216 px")
+
 
 if __name__ == "__main__":
     unittest.main()

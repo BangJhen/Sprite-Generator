@@ -143,6 +143,20 @@ def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeo
         raise RuntimeError(f"HTTP {err.code} from {url}: {detail}") from err
 
 
+def _resolve_together_dimensions(model: str, cols: int = 4, rows: int = 2) -> tuple[int, int]:
+    """Return model- and grid-appropriate dimensions within Together AI's pixel bounds [921600, 16777216]."""
+    m_low = model.lower()
+    if "flash-image" in m_low or "gemini" in m_low:
+        return (1264, 848)
+    if "wan" in m_low:
+        return (1792, 896)
+    if rows >= 4:
+        return (1024, 1024)
+    if rows == 3:
+        return (1280, 960)
+    return (1408, 704)
+
+
 def generate_via_together(
     image_path: Path,
     prompt: str,
@@ -151,6 +165,8 @@ def generate_via_together(
     model: str = "black-forest-labs/FLUX.2-dev",
     width: int | None = None,
     height: int | None = None,
+    cols: int = 4,
+    rows: int = 2,
 ) -> Path:
     """Call Together AI image generation/editing endpoint and save the PNG."""
     load_dotenv()
@@ -158,13 +174,7 @@ def generate_via_together(
     if not api_key:
         raise RuntimeError("TOGETHER_API_KEY tidak ditemukan. Set TOGETHER_API_KEY di environment atau .env.")
     if width is None or height is None:
-        m_low = model.lower()
-        if "flash-image" in m_low or "gemini" in m_low:
-            width, height = 1264, 848
-        elif "wan" in m_low:
-            width, height = 1792, 896
-        else:
-            width, height = 1024, 512
+        width, height = _resolve_together_dimensions(model, cols=cols, rows=rows)
     b64, mime = _image_to_base64(image_path)
     data_uri = f"data:{mime};base64,{b64}"
     payload: dict[str, Any] = {
@@ -283,7 +293,14 @@ def generate_and_slice_sprite_sheet(
     )
     raw_path = output_dir / "raw_sheet.png"
     if provider == "together":
-        generate_via_together(image_path, prompt, raw_path, model=model or "black-forest-labs/FLUX.2-dev")
+        generate_via_together(
+            image_path,
+            prompt,
+            raw_path,
+            model=model or "black-forest-labs/FLUX.2-dev",
+            cols=cols,
+            rows=rows,
+        )
     elif provider == "flux":
         generate_via_flux_kontext(image_path, prompt, raw_path, model=model or "fal-ai/flux-pro/kontext")
     elif provider == "gemini":
