@@ -434,11 +434,14 @@ export function PixelSandbox() {
       action: "idle" as PlayerSlot,
       animTime: 0,
       attackLock: 0,
+      attackDuration: 0,
       attackKind: "attack" as "attack" | "kick",
       attackHasHit: false,
       dashLock: 0,
+      dashDuration: 0,
       dashCooldown: 0,
       hurtLock: 0,
+      hurtDuration: 0,
       flash: 0,
     };
 
@@ -567,19 +570,23 @@ export function PixelSandbox() {
           ? clipsRef.current.kick ?? clipsRef.current.attack ?? clipsRef.current.idle
           : clipsRef.current.attack ?? clipsRef.current.idle;
       const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.55;
+      const lockDur = Math.max(0.36, Math.min(1.05, dur));
       player.action = kind;
       player.attackKind = kind;
       player.animTime = 0;
-      player.attackLock = Math.max(0.36, Math.min(0.95, dur));
+      player.attackLock = lockDur;
+      player.attackDuration = lockDur;
       player.attackHasHit = false;
     };
 
     const triggerPlayerDash = () => {
+      const dashDur = 0.34;
       player.action = "dash";
       player.animTime = 0;
-      player.dashLock = 0.24;
+      player.dashLock = dashDur;
+      player.dashDuration = dashDur;
       player.dashCooldown = 0.55;
-      player.vx = player.facing * 560;
+      player.vx = player.facing * 450;
       for (let i = 0; i < 6; i++) {
         particles.push({
           x: player.x - player.facing * 12,
@@ -706,7 +713,8 @@ export function PixelSandbox() {
       scaleMultiplier: number,
       hp: number,
       maxHp: number,
-      hpColor: string
+      hpColor: string,
+      overrideDuration?: number
     ): { idx: number; total: number } => {
       let curIdx = 0;
       let totalFrames = 1;
@@ -714,7 +722,11 @@ export function PixelSandbox() {
 
       if (clip && clip.images.length > 0) {
         totalFrames = clip.images.length;
-        const rawIdx = Math.floor(animTime * clip.fps);
+        const effectiveFps =
+          overrideDuration && overrideDuration > 0
+            ? totalFrames / overrideDuration
+            : clip.fps;
+        const rawIdx = Math.floor(animTime * effectiveFps);
         curIdx = holdLastFrame ? Math.min(totalFrames - 1, rawIdx) : rawIdx % totalFrames;
         const frameImg = clip.images[curIdx];
         if (frameImg && frameImg.complete && frameImg.naturalWidth > 0) {
@@ -839,7 +851,7 @@ export function PixelSandbox() {
           }
         } else if (player.dashLock > 0) {
           player.dashLock = Math.max(0, player.dashLock - dt);
-          player.vx = player.facing * 560;
+          player.vx = player.facing * 450;
           if (player.action !== "dash") {
             player.action = "dash";
             player.animTime = 0;
@@ -1003,7 +1015,8 @@ export function PixelSandbox() {
                   player.flash = 0.14;
                   player.vx = en.facing * (isGuarding ? 55 : 135);
                   if (!isGuarding && player.hp > 0) {
-                    player.hurtLock = 0.34;
+                    player.hurtLock = 0.36;
+                    player.hurtDuration = 0.36;
                     player.action = "hurt";
                     player.animTime = 0;
                   }
@@ -1095,6 +1108,14 @@ export function PixelSandbox() {
         clipsRef.current[player.action] ??
         clipsRef.current.idle ??
         Object.values(clipsRef.current)[0];
+      const pOverrideDur =
+        player.action === "dash"
+          ? player.dashDuration
+          : player.action === "attack" || player.action === "kick"
+            ? player.attackDuration
+            : player.action === "hurt"
+              ? player.hurtDuration
+              : undefined;
       const pFrameInfo = drawSpriteActor(
         player.x,
         player.y,
@@ -1110,7 +1131,8 @@ export function PixelSandbox() {
         1.0,
         player.hp,
         PLAYER_MAX_HP,
-        "#22c55e"
+        "#22c55e",
+        pOverrideDur
       );
 
       // Update & draw hit particles
