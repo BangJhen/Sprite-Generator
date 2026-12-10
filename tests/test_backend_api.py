@@ -114,6 +114,18 @@ class BackendApiTests(unittest.TestCase):
                 self.assertEqual(updated_atlas["meta"]["fps"], 16)
                 self.assertEqual(updated_atlas["frames"]["f0"]["duration"], 62)
 
+                # In-place flip should mutate the existing job without adding a new history item
+                # Paint an asymmetric pixel on x=2 of frame_00.png to verify horizontal flip
+                asym = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+                asym.putpixel((2, 10), (255, 0, 0, 255))
+                asym.save(tmp_dir / job_id / "frame_00.png")
+                flipped = self.client.post(f"/api/history/{job_id}/flip")
+                self.assertEqual(flipped.status_code, 200)
+                self.assertEqual(flipped.json()["job_id"], job_id)
+                with Image.open(tmp_dir / job_id / "frame_00.png") as f0_after:
+                    self.assertEqual(f0_after.getpixel((29, 10))[0], 255)
+                    self.assertEqual(f0_after.getpixel((2, 10))[3], 0)
+
                 listed = self.client.get("/api/history")
                 self.assertEqual(listed.status_code, 200)
                 items = listed.json()["items"]

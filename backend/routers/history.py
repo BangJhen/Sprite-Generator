@@ -16,7 +16,11 @@ from ..services.history_service import (
     get_history_total_cost,
     remove_history_item,
 )
-from ..services.sprite_service import mirror_sprite_job, retime_sprite_job
+from ..services.sprite_service import (
+    flip_sprite_job_in_place,
+    mirror_sprite_job,
+    retime_sprite_job,
+)
 
 
 router = APIRouter(prefix="/api/history", tags=["history"])
@@ -42,6 +46,14 @@ def get_history_endpoint(job_id: str) -> GenerateResponse:
 def mirror_history_endpoint(job_id: str) -> GenerateResponse:
     try:
         return mirror_sprite_job(job_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{job_id}/flip", response_model=GenerateResponse)
+def flip_history_in_place_endpoint(job_id: str) -> GenerateResponse:
+    try:
+        return flip_sprite_job_in_place(job_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

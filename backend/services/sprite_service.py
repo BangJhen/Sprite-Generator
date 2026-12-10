@@ -315,3 +315,65 @@ def retime_sprite_job(job_id: str, fps: int) -> GenerateResponse:
     update_history_fps(job_id, fps)
     updated = get_history(job_id)
     return GenerateResponse(**(updated if updated is not None else {**src, "fps": fps}))
+
+
+def flip_sprite_job_in_place(job_id: str) -> GenerateResponse:
+    """Horizontally flip all frames and sheets of an existing job IN PLACE ($0.00, no duplicate history)."""
+    src = get_history(job_id)
+    if src is None:
+        raise FileNotFoundError(f"History job not found: {job_id}")
+
+    job_dir = ensure_output_root() / job_id
+    frame_paths = sorted(job_dir.glob("frame_*.png"))
+    if not frame_paths:
+        raise FileNotFoundError(f"No frame PNGs found for job {job_id}")
+
+    raw_path = job_dir / "raw_sheet.png"
+    if raw_path.exists():
+        with Image.open(raw_path) as raw_im:
+            raw_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(raw_path)
+
+    fps = int(src["fps"])
+    duration_ms = round(1000 / max(1, fps))
+    label = str(src["label"])
+
+    flipped_frames: list[Image.Image] = []
+    previews: list[Image.Image] = []
+    for fp in frame_paths:
+        with Image.open(fp) as im:
+            fl = im.convert("RGBA").transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            fl.save(fp)
+            flipped_frames.append(fl)
+            bg = Image.new("RGB", fl.size, "#f1f3f5")
+            bg.paste(fl, mask=fl.getchannel("A"))
+            previews.append(
+                bg.resize((266, round(266 * fl.height / max(1, fl.width))), Image.Resampling.NEAREST)
+            )
+
+    out_w, out_h = flipped_frames[0].size
+    strip_w = out_w * len(flipped_frames)
+    strip = Image.new("RGBA", (strip_w, out_h), (0, 0, 0, 0))
+    for idx, f_im in enumerate(flipped_frames):
+        strip.paste(f_im, (idx * out_w, 0))
+    strip.save(job_dir / "spritesheet.png")
+
+    previews[0].save(
+        job_dir / "preview.gif",
+        save_all=True,
+        append_images=previews[1:],
+        duration=duration_ms,
+        loop=0,
+    )
+
+    pw, ph = previews[0].size
+    c_cols = min(4, len(previews))
+    c_rows = math.ceil(len(previews) / c_cols)
+    contact = Image.new("RGB", (pw * c_cols, (ph + 28) * c_rows), "white")
+    draw = ImageDraw.Draw(contact)
+    for idx, p in enumerate(previews):
+        x, y = (idx % c_cols) * pw, (idx // c_cols) * (ph + 28)
+        draw.text((x + 8, y + 7), f"{label} #{idx + 1}", fill="#24292f")
+        contact.paste(p, (x, y + 28))
+    contact.save(job_dir / "contact_sheet.png")
+
+    return GenerateResponse(**src)

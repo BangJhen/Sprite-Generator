@@ -189,10 +189,11 @@ export function SpriteStage() {
           <button
             type="button"
             disabled={state.isMirroring}
-            onClick={() => void actions.mirrorCurrent()}
+            title="Flip this sprite sheet horizontally in place (fixes wrong AI facing without creating a duplicate)"
+            onClick={() => void actions.flipCurrentInPlace()}
             className="pixel-btn-secondary rounded-md px-2.5 py-1 font-sans text-[12px] font-medium disabled:opacity-50"
           >
-            {state.isMirroring ? "Flipping..." : "Flip L/R (Free)"}
+            {state.isMirroring ? "Flipping..." : "Flip In-Place (Free)"}
           </button>
           <button
             type="button"

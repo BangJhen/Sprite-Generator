@@ -17,6 +17,7 @@ import {
   FALLBACK_MODELS,
   FALLBACK_PRESETS,
   fetchStudioBootstrap,
+  flipHistoryInPlace,
   mirrorHistoryRecord,
   requestSpriteGeneration,
   updateHistoryFps,
@@ -49,6 +50,7 @@ interface StudioState {
   isGenerating: boolean;
   batchProgress: { current: number; total: number; label: string } | null;
   isMirroring: boolean;
+  assetRevision: number;
   elapsedSeconds: number;
   error: string | null;
   result: GenerateResult | null;
@@ -79,6 +81,7 @@ interface StudioActions {
     nextLabel: string;
   };
   mirrorCurrent: () => Promise<void>;
+  flipCurrentInPlace: () => Promise<void>;
   retimeCurrentFps: (nextFps: number) => Promise<void>;
   selectHistoryItem: (item: GenerateResult) => void;
   deleteHistoryItem: (jobId: string) => Promise<void>;
@@ -136,6 +139,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     label: string;
   } | null>(null);
   const [isMirroring, setIsMirroring] = useState<boolean>(false);
+  const [assetRevision, setAssetRevision] = useState<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<GenerateResult | null>(null);
@@ -475,6 +479,34 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [result, isMirroring, isGenerating]);
 
+  const flipCurrentInPlace = useCallback(async () => {
+    if (!result || isMirroring || isGenerating) return;
+    setError(null);
+    setIsMirroring(true);
+    try {
+      const flipped = await flipHistoryInPlace(result.job_id);
+      const bust = Date.now();
+      const bustUrl = (u: string) => `${u.split("?")[0]}?v=${bust}`;
+      const refreshed: GenerateResult = {
+        ...flipped,
+        preview_gif_url: bustUrl(flipped.preview_gif_url),
+        contact_sheet_url: bustUrl(flipped.contact_sheet_url),
+        spritesheet_url: bustUrl(flipped.spritesheet_url),
+        raw_sheet_url: bustUrl(flipped.raw_sheet_url),
+        frame_urls: flipped.frame_urls.map(bustUrl),
+      };
+      setResult(refreshed);
+      setHistory((prev) =>
+        prev.map((h) => (h.job_id === refreshed.job_id ? refreshed : h))
+      );
+      setAssetRevision(bust);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to flip sprite sheet.");
+    } finally {
+      setIsMirroring(false);
+    }
+  }, [result, isMirroring, isGenerating]);
+
   const retimeCurrentFps = useCallback(
     async (nextFps: number) => {
       if (!result) return;
@@ -557,6 +589,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         isGenerating,
         batchProgress,
         isMirroring,
+        assetRevision,
         elapsedSeconds,
         error,
         result,
@@ -580,6 +613,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         generateBatch,
         resolveDuplicateLabel,
         mirrorCurrent,
+        flipCurrentInPlace,
         retimeCurrentFps,
         selectHistoryItem,
         deleteHistoryItem,
@@ -610,6 +644,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       isGenerating,
       batchProgress,
       isMirroring,
+      assetRevision,
       elapsedSeconds,
       error,
       result,
@@ -625,6 +660,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       generateBatch,
       resolveDuplicateLabel,
       mirrorCurrent,
+      flipCurrentInPlace,
       retimeCurrentFps,
       selectHistoryItem,
       deleteHistoryItem,
