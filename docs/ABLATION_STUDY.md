@@ -1,0 +1,91 @@
+# Ablation Study & Approach Evolution — Sprite Generator
+
+Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen yang diuji/dihapus (*ablation*), hipotesis, hasil observasi, serta keputusan arsitektur** sebagai bahan utama bagian *Ablation Study* pada *Technical Report*.
+
+> **Aturan Pemeliharaan**: Setiap kali ada perubahan pendekatan, model AI, strategi prompting, algoritma slicing/post-processing, atau optimasi sistem baru, tambahkan entri `E<NN>` baru di dokumen ini dan commit bersama kode perubahannya.
+
+---
+
+## 1. Ringkasan Matriks Ablasi (E01 – E10)
+
+| ID | Dimensi yang Diuji | Varian / Pendekatan | Identitas Karakter | Ketajaman Pixel Art | Kualitas Gerak | Biaya / 8 Frame | Status |
+|---|---|---|---|---|---|---:|---|
+| **E01** | Baseline Translasi | Perpindahan piksel utuh (`pixel_preserve_motion.py`) | 100% identik | Sempurna | Tidak ada gerak sendi internal | \$0.000 | Ditinggalkan |
+| **E02** | Difusi Lokal CPU | SD 1.5 + ControlNet OpenPose + IP-Adapter | Rusak (wajah/baju berubah) | Buruk (blur & artefak) | Parsial, sangat lambat (43–60 dtk/frame) | \$0.000 | Ditinggalkan |
+| **E03** | Rigging Prosedural 2D | Mask poligon + Pixel Grid + MLD Pose (`rig.py`, `pixel_grid.py`) | Sangat baik | Sempurna (*nearest-neighbor*) | Kaku, lubang/gap di jubah, gagal tampak samping | \$0.000 | Disimpan sbg baseline |
+| **E04** | Video Diffusion Cloud | `One-to-All-Animation 1.3B` (Wan2.1) di Colab T4 | Terdistorsi | Buruk (tepi piksel meleleh) | Gerak ada tapi blur | \$0.000 (Colab) | Ditinggalkan |
+| **E05** | Dekomposisi Layer PSD | `See-Through` PSD + 2D Skeletal (`psd_importer.py`, `skeletal.py`) | Bagian gelap hilang (celana) | Baik pada layer tersisa | Terputus akibat segmentasi salah | \$0.000 | Ditinggalkan |
+| **E06** | **Multimodal 4×2 Sheet** | **Image-to-Sprite-Sheet 1-call + Local Adaptive Gutter Slicer** | **Sangat konsisten** | **Tajam & bersih** | **Dinamis & alami (8 pose penuh)** | **\$0.039** | **Arsitektur Utama** |
+| **E07** | Pemilihan Model AI | Komparasi 10 model di Together AI | Terbaik: Flash 2.5 / 3.1 / GPT-2 | Terbaik: Flash 2.5 / 3.1 / Seedream 4 | Terbaik: Flash 2.5 / 3.1 / GPT-2 | \$0.015–\$0.053 | **Default: `flash-image-2.5`** |
+| **E08** | Prompting Anatomi | Tanpa *Anatomy Lock* vs **`body_type="non_humanoid"`** | Mencegah halusinasi kaki manusia | Konsisten | Sesuai siluet non-humanoid (hover/squash) | \$0.000 overhead | **Aktif (Default + Toggle)** |
+| **E09** | Kategorisasi Preset | Flat 5 preset vs **3 Kategori (24 Preset: General / Non-humanoid / Weapon)** | Tidak memaksa senjata tak ada | Konsisten | Sesuai tipe karakter & aset | \$0.000 overhead | **Aktif** |
+| **E10** | Efisiensi Biaya | Tanpa cache/mirror vs **SHA-256 Cache + Local Mirror + 512px Downscale** | Identik 100% | Identik 100% (*FLIP_LEFT_RIGHT*) | Sama + 2 arah gratis | **\$0.000 (hit/mirror)** | **Aktif** |
+
+---
+
+## 2. Detail Studi Ablasi per Eksperimen
+
+### E01 — Baseline Translasi Piksel Utuh vs Rigging Internal
+- **Hipotesis**: Memindahkan cutout RGBA secara integer mempertahankan identitas piksel 100%.
+- **Hasil**: Verifikasi byte-per-byte memang 100% identik, namun gagal memenuhi definisi animasi karakter karena kepala, lengan, dan kaki tidak bergerak relatif terhadap torso.
+- **Keputusan**: Ditolak sebagai solusi animasi; menetapkan standar evaluasi bahwa setiap frame wajib menunjukkan perubahan pose internal.
+
+### E02 — Image Diffusion Lokal di CPU (SD 1.5 + ControlNet OpenPose + IP-Adapter)
+- **Setup**: `experiments/cpu_pose_transfer.py` pada Apple M4 CPU (384×512, 8 steps & 18 steps).
+- **Hasil**: Latensi 43,3 dtk (8 steps) hingga 60,3 dtk (18 steps) **per 1 frame** (~5–8 menit untuk 8 frame), wajah dan pakaian berubah drastis, serta muncul artefak difusi.
+- **Keputusan**: Difusi lokal berbasis SD 1.5 di CPU tidak layak untuk produksi sprite konsisten.
+
+### E03 — Rigging Prosedural 2D + Native Pixel Grid + MLD Pose
+- **Setup**: `sprite_generator/rig.py`, `pixel_grid.py`, `pose.py` (memotong layer bagian tubuh, menggerakkan via pose MLD, snapping ke native pixel grid).
+- **Hasil**: Identitas piksel terjaga tajam dan sangat cepat di CPU, namun muncul dua batas fundamental:
+  1. **Oklusi**: area tersembunyi di belakang lengan/jubah menghasilkan piksel kosong/bolong pada pose ekstrem (mis. *defense*).
+  2. **Batas sudut pandang**: gambar tampak depan tunggal tidak bisa diubah menjadi *side-view walk* secara setia.
+- **Keputusan**: Disimpan sebagai fallback prosedural, namun tidak cukup untuk kebutuhan umum multi-karakter.
+
+### E04 — Pose-Guided Video Diffusion di GPU Cloud (Colab T4)
+- **Setup**: `notebooks/colab_pose_to_sprite.ipynb` menjalankan `One-to-All-Animation 1.3B` (`Wan2.1-T2V-1.3B`) pada Tesla T4 (15 GB VRAM, 12,7 GB RAM). Dioptimalkan dengan *2-phase memory unloading* (`UMT5-XXL` di-unload sebelum memuat Transformer+VAE) dan `enable_model_cpu_offload()`.
+- **Hasil**: Berhasil berjalan tanpa OOM di Colab gratis, namun output video diffusion secara inheren menghaluskan tepi piksel (*pixel melting*) dan merusak detail karakter pixel art.
+- **Keputusan**: Video diffusion generik tidak cocok untuk domain 2D pixel art yang menuntut ketajaman batas piksel.
+
+### E05 — Single-Image Layer Decomposition (See-Through PSD) + 2D Skeletal
+- **Setup**: Menggunakan output PSD berlapis dari *See-Through* (`Tactical-Commando.psd`) + `sprite_generator/psd_importer.py` & `skeletal.py`.
+- **Hasil**: Segmentasi otomatis *See-Through* gagal mengenali pakaian gelap (celana taktis terpotong/hilang) dan memisahkan layer `face`/`head` secara tidak presisi, sehingga animasi skeletal terlihat patah.
+- **Keputusan**: Dekomposisi layer otomatis belum cukup andal untuk berbagai gaya karakter 2D/pixel art.
+
+### E06 — Multimodal Image-to-Sprite-Sheet (4×2 Grid) + Local Adaptive Gutter Slicer
+- **Hipotesis**: Model multimodal modern mampu memahami identitas karakter dari 1 gambar referensi dan menyintesis 8 pose konsisten sekaligus dalam 1 kanvas grid 4×2 jika dipasangkan dengan pemotong adaptif lokal.
+- **Setup**: `sprite_generator/sheet_generator.py` + `sprite_generator/sheet_slicer.py`.
+  - **Komponen kunci slicer**: *Adaptive Gutter Detection* (mencari kolom/baris dengan densitas foreground minimum ±12% di sekitar batas grid), *Auto Alpha Extraction*, dan *Foot-Center Anchoring* (jangkar bawah-tengah agar karakter tetap menapak stabil).
+- **Hasil**: Kualitas identitas, gaya pixel art, dan dinamika pose melampaui seluruh pendekatan E01–E05, dengan waktu total ~13–14 detik (API) + < 1 detik (slicing lokal CPU).
+- **Keputusan**: Dipilih sebagai **arsitektur inti produksi**.
+
+### E07 — Ablasi Model Generatif di Together AI
+- **Variabel**: Mengganti parameter `model` dengan prompt dan referensi karakter yang sama.
+- **Hasil**:
+  - **Gagal mempertahankan referensi**: `Juggernaut`, `SDXL`, `WAN`, `Qwen-Image`.
+  - **Cukup untuk draft murah**: `black-forest-labs/FLUX.2-dev` (\$0.015).
+  - **Masalah konsistensi arah/efek**: `ByteDance-Seed/Seedream-3.0` (membalik arah hadap di frame 8 dan menambah efek slash berlebih di frame 4), membaik signifikan di `Seedream-4.0` (\$0.030).
+  - **Terbaik (Tier S)**: `google/flash-image-2.5` (\$0.039, 1264×848), `google/flash-image-3.1` (\$0.047), dan `openai/gpt-image-2` (\$0.053).
+- **Keputusan**: Menetapkan **`google/flash-image-2.5`** sebagai default karena rasio kualitas/biaya/kecepatan terbaik.
+
+### E08 — Ablasi Prompting: Anatomy Lock untuk Karakter Non-Humanoid
+- **Observasi Kegagalan (*Without Anatomy Lock*)**: Saat menguji karakter *hover-bot* (melayang dengan thruster hijau, tanpa kaki) menggunakan preset *Victory* umum, model **menghalusinasikan dua kaki manusia** karena prompt mengandung istilah *"standing stance"*, *"knees"*, dan *"feet"*.
+- **Intervensi (*With Anatomy Lock*)**:
+  - Menambahkan aturan *anatomy preservation* di semua mode pada `build_sprite_sheet_prompt()`.
+  - Menambahkan mode **`body_type = "non_humanoid"`** dengan instruksi **CRITICAL ANATOMY LOCK** (melarang tegas penciptaan kaki, lutut, tangan, jari, leher, torso manusia, atau rambut; memfokuskan animasi pada *squash-and-stretch*, *tilt*, *bounce*, *bobbing*, thruster/hover, dan ekspresi wajah).
+  - Menyediakan 8 preset khusus **Non-humanoid** tanpa satu pun kata anatomi manusia.
+- **Keputusan**: Fitur *Character anatomy (`Auto` | `Non-humanoid`)* terintegrasi penuh dari UI → FastAPI → SQLite → Prompt Engine.
+
+### E09 — Ablasi Desain Preset: Pemisahan Aset Senjata vs Gerak Umum
+- **Observasi**: Menaruh preset *Sword slash* atau *Rifle shoot* sebagai default membuat karakter tanpa senjata tiba-tiba digambarkan memegang senjata asing atau berpose janggal.
+- **Intervensi**: Memperluas dan membagi 24 preset menjadi 3 tab eksplisit: **General (12)** (default `Idle`), **Non-humanoid (8)**, dan **Weapon (4)** (dengan indikator `Requires asset: ...`).
+- **Keputusan**: Mengurangi error prompt pengguna secara signifikan tanpa mengorbankan fleksibilitas custom prompt.
+
+### E10 — Ablasi Efisiensi Biaya & Komputasi
+- **Masalah**: Regenerasi input sama, pembuatan arah hadap kanan+kiri, serta upload gambar 4K memboroskan biaya API.
+- **Intervensi & Dampak**:
+  1. **1-Call 8-Frames**: \$0.039 vs ~\$0.312 (8 panggilan terpisah) → **hemat ~87,5% (8×)**.
+  2. **SHA-256 Deduplication Cache (`sqlite.py`)**: input identik dilayani dari cache lokal → **\$0.00 (hemat 100% pada repeat)**.
+  3. **Zero-Cost Local Mirror (`POST /api/history/{job_id}/mirror`)**: arah `Right` ↔ `Left` dibalik di CPU via `FLIP_LEFT_RIGHT` dalam < 0,2 dtk → **\$0.00 (hemat 50% untuk aset 2 arah)**.
+  4. **Auto-Downscale Referensi (maks 512px)**: memperkecil payload Base64 & token input sebelum dikirim ke API.
+  5. **Real-Time Cost Tracking**: agregasi `total_cost_usd` di SQLite dan `TopBar`.
