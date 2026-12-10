@@ -92,6 +92,7 @@ export function PixelSandbox() {
 
   const [selectedCharId, setSelectedCharId] = useState<string>("all");
   const [spriteScale, setSpriteScale] = useState<number>(1.15);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [hudState, setHudState] = useState<{
     action: ActionSlot;
     frame: number;
@@ -187,6 +188,15 @@ export function PixelSandbox() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const k = e.key.toLowerCase();
+      if (k === "escape") {
+        setIsFullscreen(false);
+        return;
+      }
+      if (k === "f" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setIsFullscreen((prev) => !prev);
+        return;
+      }
       if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
         e.preventDefault();
       }
@@ -609,7 +619,13 @@ export function PixelSandbox() {
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="pixel-card overflow-hidden rounded-lg">
+      <section
+        className={
+          isFullscreen
+            ? "fixed inset-0 z-50 flex flex-col bg-[#18181b]"
+            : "pixel-card overflow-hidden rounded-lg"
+        }
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b-[1.5px] border-[var(--border-ink)] bg-[var(--bg-surface)] px-4 py-2.5">
           <div className="flex items-center gap-2">
             <span className="font-pixel rounded-[3px] bg-[var(--accent-primary)] px-1.5 py-0.5 text-[9px] text-white">
@@ -637,15 +653,36 @@ export function PixelSandbox() {
                 className="w-20 accent-[var(--accent-primary)]"
               />
             </label>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              className={
+                isFullscreen
+                  ? "pixel-btn-primary rounded bg-[var(--ink-primary)] px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white"
+                  : "pixel-btn-secondary rounded px-2.5 py-1 font-sans text-[11.5px] font-semibold"
+              }
+            >
+              {isFullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen (F)"}
+            </button>
           </div>
         </div>
 
-        <div className="bg-[#cfe9ff]">
+        <div
+          className={
+            isFullscreen
+              ? "flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#18181b]"
+              : "bg-[#cfe9ff]"
+          }
+        >
           <canvas
             ref={canvasRef}
             width={WORLD_W}
             height={WORLD_H}
-            className="pixelated block h-auto w-full"
+            className={
+              isFullscreen
+                ? "pixelated h-full w-full object-contain"
+                : "pixelated block h-auto w-full"
+            }
           />
         </div>
 
