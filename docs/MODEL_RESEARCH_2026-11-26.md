@@ -1,0 +1,37 @@
+# Riset model inferensi untuk Sprite Generator
+
+Tanggal pemeriksaan awal: 26 November 2026. Tujuan proyek saat ini: satu ilustrasi karakter tampak depan, pose sequence Python, arah kanan/kiri, sekitar 8 frame keluaran per variasi, dan banyak jenis aksi. MLD kemudian berhasil diuji untuk menghasilkan pose; belum ada model animasi gambar yang dijalankan pada karakter proyek. Lihat [hasil eksperimen MLD](MLD_EXPERIMENT_2026-11-26.md) dan [riset model gambar + pose](POSE_GUIDED_IMAGE_ANIMATION_2026-11-26.md).
+
+## Kondisi lokal yang diamati
+
+- MacBook Air Apple M4, RAM terpadu 16 GB; PyTorch 2.14.1 dan MPS tersedia.
+- Ruang kosong volume proyek saat pemeriksaan sekitar 9,9 GiB. Nilai ini dapat berubah.
+- `torch` dan `mlx` terpasang; `diffusers`, `transformers`, dan ComfyUI tidak ditemukan pada pemeriksaan ini.
+- Aset karakter adalah gambar depan transparan 1086 × 1448. Rig saat ini mempunyai 18 sendi dan hanya kerangka samping perkiraan. Model gerak tidak dapat menciptakan tampak samping pakaian/wajah yang benar dari data ini saja.
+
+## Kandidat
+
+| Kandidat | Masukan → keluaran | Hubungan dengan 8 frame | Kecocokan sekarang |
+| --- | --- | --- | --- |
+| [Motion Latent Diffusion (MLD), paper dan repo resmi](https://github.com/ChenFengYe/motion-latent-diffusion); [wrapper CPU](https://github.com/julien-blanchon/minimal-motion-generation) | Teks aksi → gerak manusia 3D, 22 sendi. Repo resmi menyediakan checkpoint dan pengulangan sampel. | Wrapper menerima 16–196 frame, jadi hasil harus dipilih dan di-resample menjadi 8 pose. | **Kandidat POC lokal untuk generator pose**. Wrapper menyebut bobot sekitar 2,3 GB, kebutuhan disk 3 GB, RAM 16 GB disarankan, dan CPU 1–2 menit per gerak. Angka ini klaim repo, belum diukur di M4. Perlu pemetaan 22→18 sendi, proyeksi kamera, retargeting proporsi, kontak kaki, dan pemilihan satu siklus. |
+| [MDM, repo resmi](https://github.com/GuyTevet/motion-diffusion-model) | Teks/kelas aksi → gerak manusia 3D dan `results.npy`; mendukung beberapa pengulangan. | Gerak pada 20 fps dapat diambil menjadi 8 pose; tidak ada jaminan delapan frame langsung membentuk loop. | Alternatif generator pose dengan checkpoint pralatih. Dokumentasi resmi diuji di Ubuntu/CUDA; jalur Mac lokal belum terverifikasi. |
+| [HY-Motion 1.0 Lite, model resmi Tencent](https://huggingface.co/tencent/HY-Motion-1.0) | Teks → gerak karakter 3D; kode inferensi dan bobot tersedia. | Hasil gerak perlu dipilih menjadi satu aksi/siklus lalu di-resample ke 8 pose. | Kandidat kualitas gerak untuk **GPU terpisah**. Model card resmi menyebut minimum 24 GB VRAM untuk Lite dan 26 GB untuk standar, meski repo menyebut dukungan OS macOS. Ini melampaui RAM terpadu 16 GB mesin sekarang. [Demo resmi di Hugging Face Space](https://huggingface.co/spaces/tencent/HY-Motion-1.0) dapat dipakai untuk menilai jenis gerak tanpa memasang bobot, bila layanan tersedia. |
+| [AnimateDiff + ControlNet OpenPose, dokumentasi Diffusers](https://huggingface.co/docs/diffusers/main/api/pipelines/animatediff) | Gambar panduan pose per frame dan prompt; opsi IP-Adapter untuk gambar referensi → frame video. | `num_frames` dapat diatur; 8 frame sesuai API. | **Kandidat eksperimen renderer** setelah pose dan gambar profil karakter tersedia. Dokumentasi menunjukkan perangkat `mps`, tetapi kombinasi semua komponen belum diuji pada M4 ini. Unduhan beberapa checkpoint serta memori inferensi bisa melampaui ruang kosong/kapasitas praktis; identitas dan transparansi tidak dijamin. |
+| [ComfyUI CharacterPose](https://github.com/Spit8/_ComfyUI_CharacterPose) + [FLUX.2 Klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Gambar karakter + pustaka pose yang bisa dibuat dari Mixamo/FBX → satu gambar hasil per pose. | CLI ekspor pose menerima jumlah sampel `--positions`; 8 pose memungkinkan, lalu delapan inferensi gambar diperlukan. | Cocok sebagai referensi workflow pose-ke-gambar. Repo mengakui kendali pose **lunak** dan bias sudut pandang; untuk sumber depan ke samping perlu gambar referensi samping. Workflow contoh memakai checkpoint FP8, yang bukan jalur MPS biasa; model resmi menyebut sekitar 13 GB VRAM. Belum layak disebut siap jalan di Mac ini. |
+| [MimicMotion, repo resmi](https://github.com/Tencent/MimicMotion) | Gambar karakter + video gerak acuan → video karakter. | Model mendukung sampai 72 frame; 8 hasil akhir dapat dipilih dari video, tetapi format masukan adalah video, bukan JSON pose proyek. | Lebih relevan bila tersedia video contoh aksi. Repo menyebut minimum 8 GB VRAM untuk U-Net 16 frame, sedangkan VAE memerlukan 16 GB atau dekode CPU, dan menyarankan NVIDIA/CUDA. Bukan pilihan awal lokal M4. |
+| [Sprite Extractor / envy-ai](https://github.com/envy-ai/sprite-generator) | Gambar referensi + workflow ComfyUI → sprite empat arah, dengan pilihan walk/jump 8 frame dan review siklus. | Delapan frame sudah didukung untuk walk/jump. | Sangat relevan sebagai **contoh arsitektur dan pembanding hasil**, tetapi bergantung pada workflow video MiniMax H3/ComfyUI serta model tambahan. Aksi bawaan belum mencakup attack, defense, eat. Repo berlisensi AGPL-3.0-only; jangan salin kode ke proyek tanpa menilai implikasinya. |
+| [ToonCrafter, repo dan bobot resmi](https://github.com/Doubiiu/ToonCrafter) | Dua gambar kartun kunci → frame perantara. | Rilis utama menghasilkan sampai 16 frame; 8 bisa dipilih dari hasil. | Hanya cocok **setelah** ada gambar pose awal dan akhir. Bukan generator variasi aksi dari satu gambar. Repo mencantumkan sekitar 24 GB GPU untuk implementasi utama; bobot Hugging Face sekitar 12,2 GB, melebihi ruang kosong saat ini. |
+
+## Kesimpulan operasional
+
+1. **POC pertama: MLD sebagai pemasok gerak 3D saja**, bukan sebagai renderer. Wrapper menyediakan jalur CPU: jalankan inferensi satu prompt, hasilkan beberapa sampel, proyeksikan ke kanan/kiri, retarget ke rig 18 sendi, dan pilih 8 pose berdasarkan fase gerak. Validasi kontak kaki, panjang tulang, dan penutupan loop. Perlu uji nyata sebelum menyatakan kualitas atau kompatibilitas lokal.
+2. Aksi seperti `attack`, `defense`, dan `eat` perlu diuji satu per satu. Model gerak umum mungkin menghasilkan gerak yang bisa dikenali, tetapi interaksi senjata, perisai, atau makanan memerlukan target objek dan peninjauan manual.
+3. **Renderer karakter dapat memakai model gambar referensi + pose video.** Gambar depan yang sudah ada bisa dipakai sebagai masukan awal. Moore-AnimateAnyone dan One-to-All Animation sekarang menjadi kandidat uji utama; lihat [evaluasi khusus](POSE_GUIDED_IMAGE_ANIMATION_2026-11-26.md). Periksa identitas karakter, sudut samping yang dihasilkan, kaki yang menapak, transparansi, dan loop; jangan menilai dari satu frame saja.
+4. Jangan unduh checkpoint besar saat ini. Ruang kosong sekitar 9,9 GiB membuat instalasi dan cache model video berisiko gagal. Gunakan evaluasi bobot/ruang yang spesifik sebelum eksperimen berikutnya.
+
+## Sumber utama tambahan
+
+- [Paper MLD](https://arxiv.org/abs/2212.04048) dan [paper MDM](https://arxiv.org/abs/2209.14916).
+- [Model card resmi HY-Motion 1.0](https://huggingface.co/tencent/HY-Motion-1.0) untuk kebutuhan VRAM Lite dan standar.
+- [Panduan Diffusers untuk Apple MPS](https://huggingface.co/docs/diffusers/v0.32.1/optimization/mps) menyarankan penghematan memori pada Mac.
+- [Repo CharacterPose](https://github.com/Spit8/_ComfyUI_CharacterPose) menyatakan sendiri keterbatasan sudut pandang dan kendali pose lunak.

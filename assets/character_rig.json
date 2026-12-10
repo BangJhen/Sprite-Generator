@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "source_image": "assets/character_reference.png",
+  "image_size": [1086, 1448],
+  "coordinate_system": "image_pixels_top_left; left and right are viewer-facing sides",
+  "profile": {
+    "archetype": "humanoid",
+    "view": "front",
+    "gait": "casual",
+    "hands": "in_pockets"
+  },
+  "joints": {
+    "pelvis": [543, 712],
+    "chest": [543, 430],
+    "neck": [543, 251],
+    "head": [543, 145],
+    "left_shoulder": [417, 307],
+    "left_elbow": [351, 501],
+    "left_wrist": [423, 679],
+    "right_shoulder": [672, 307],
+    "right_elbow": [722, 500],
+    "right_wrist": [665, 681],
+    "left_hip": [475, 726],
+    "left_knee": [405, 1038],
+    "left_ankle": [370, 1306],
+    "left_toe": [341, 1396],
+    "right_hip": [611, 726],
+    "right_knee": [631, 1038],
+    "right_ankle": [635, 1306],
+    "right_toe": [659, 1395]
+  },
+  "notes": "Approximate landmarks from one illustration. Wrists are largely occluded by pockets; joints require manual review before image warping."
+}

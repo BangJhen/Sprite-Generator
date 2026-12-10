@@ -1,0 +1,252 @@
+"""API client for generating 4x2 sprite sheets via FLUX.1 Kontext (fal.ai) or Gemini Image."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from .sheet_slicer import slice_sprite_sheet
+
+
+def load_dotenv(env_path: Path | None = None) -> None:
+    """Populate os.environ from a local .env file without overriding existing vars."""
+    path = env_path or Path(".env")
+    if not path.exists():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def build_sprite_sheet_prompt(
+    action: str,
+    *,
+    cols: int = 4,
+    rows: int = 2,
+    facing: str = "right",
+    pixel_art: bool = True,
+    body_type: str = "auto",
+) -> str:
+    """Build a structured grid sprite-sheet prompt from a short user action description."""
+    total = cols * rows
+    style = "16-bit crisp pixel art" if pixel_art else "clean 2D game illustration"
+    if body_type == "non_humanoid":
+        anatomy_rule = (
+            "CRITICAL ANATOMY LOCK: This is a NON-HUMANOID character (not human-shaped). "
+            "Do NOT anthropomorphize it and NEVER invent or add human legs, feet, knees, arms, "
+            "hands, fingers, neck, torso, or hair that are not in the reference image. "
+            "Animate ONLY the exact body shape, appendages, floating/hover/thruster elements, "
+            "and facial/screen expressions present in the reference using squash-and-stretch, "
+            "tilt, bounce, bobbing, and silhouette motion."
+        )
+    else:
+        anatomy_rule = (
+            "Anatomy rule: strictly preserve the character's exact silhouette and body structure "
+            "from the reference image; NEVER add missing limbs or human parts (legs, feet, arms, "
+            "neck, hair) if the reference does not have them."
+        )
+    return (
+        f"Using this exact character design, palette, and proportions, generate a "
+        f"{cols}-column by {rows}-row ({total} frames total) {style} sprite sheet "
+        f"showing the character performing: {action}, facing {facing}. "
+        f"{anatomy_rule} "
+        f"Layout rules: {cols} columns x {rows} rows of evenly spaced frames reading left-to-right, "
+        f"top-to-bottom; pure solid white background (#FFFFFF); no grid lines, no borders, "
+        f"no numbers, no text labels, no ground shadow."
+    )
+
+
+def _image_to_base64(image_path: Path, max_dim: int = 512) -> tuple[str, str]:
+    """Encode reference image to base64, downscaling oversized inputs to save bandwidth/tokens."""
+    from io import BytesIO
+    from PIL import Image
+
+    with Image.open(image_path) as im:
+        if max(im.width, im.height) > max_dim:
+            scale = max_dim / max(im.width, im.height)
+            new_size = (max(1, round(im.width * scale)), max(1, round(im.height * scale)))
+            resized = im.resize(new_size, Image.Resampling.NEAREST)
+            buf = BytesIO()
+            resized.save(buf, format="PNG", optimize=True)
+            return base64.b64encode(buf.getvalue()).decode("ascii"), "image/png"
+
+    raw = image_path.read_bytes()
+    suffix = image_path.suffix.lower()
+    mime = "image/jpeg" if suffix in (".jpg", ".jpeg") else "image/png"
+    return base64.b64encode(raw).decode("ascii"), mime
+
+
+def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: int = 120) -> dict[str, Any]:
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json", "User-Agent": "sprite-generator/1.0", **headers},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {err.code} from {url}: {detail}") from err
+
+
+def generate_via_together(
+    image_path: Path,
+    prompt: str,
+    out_raw_path: Path,
+    *,
+    model: str = "black-forest-labs/FLUX.2-dev",
+    width: int | None = None,
+    height: int | None = None,
+) -> Path:
+    """Call Together AI image generation/editing endpoint and save the PNG."""
+    load_dotenv()
+    api_key = os.environ.get("TOGETHER_API_KEY")
+    if not api_key:
+        raise RuntimeError("TOGETHER_API_KEY tidak ditemukan. Set TOGETHER_API_KEY di environment atau .env.")
+    if width is None or height is None:
+        m_low = model.lower()
+        if "flash-image" in m_low or "gemini" in m_low:
+            width, height = 1264, 848
+        elif "wan" in m_low:
+            width, height = 1792, 896
+        else:
+            width, height = 1024, 512
+    b64, mime = _image_to_base64(image_path)
+    data_uri = f"data:{mime};base64,{b64}"
+    payload: dict[str, Any] = {
+        "model": model,
+        "prompt": prompt,
+        "width": width,
+        "height": height,
+        "response_format": "b64_json",
+    }
+    if "kontext" in model.lower():
+        payload["image_url"] = data_uri
+    else:
+        payload["reference_images"] = [data_uri]
+
+    resp = _post_json(
+        "https://api.together.xyz/v1/images/generations",
+        payload,
+        headers={"Authorization": f"Bearer {api_key}"},
+    )
+    item = resp["data"][0]
+    out_raw_path.parent.mkdir(parents=True, exist_ok=True)
+    if item.get("b64_json"):
+        out_raw_path.write_bytes(base64.b64decode(item["b64_json"]))
+    elif item.get("url"):
+        req = urllib.request.Request(item["url"], headers={"User-Agent": "sprite-generator/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as dl:
+            out_raw_path.write_bytes(dl.read())
+    else:
+        raise RuntimeError("Together AI tidak mengembalikan b64_json atau url.")
+    return out_raw_path
+
+
+def generate_via_flux_kontext(
+    image_path: Path,
+    prompt: str,
+    out_raw_path: Path,
+    *,
+    model: str = "fal-ai/flux-pro/kontext",
+) -> Path:
+    """Call fal.ai FLUX.1 Kontext endpoint and save the generated sprite sheet PNG."""
+    load_dotenv()
+    api_key = os.environ.get("FAL_KEY")
+    if not api_key:
+        raise RuntimeError("FAL_KEY tidak ditemukan. Set FAL_KEY di environment atau file .env.")
+    b64, mime = _image_to_base64(image_path)
+    resp = _post_json(
+        f"https://fal.run/{model}",
+        {"prompt": prompt, "image_url": f"data:{mime};base64,{b64}", "output_format": "png"},
+        headers={"Authorization": f"Key {api_key}"},
+    )
+    img_url = resp["images"][0]["url"]
+    out_raw_path.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(img_url, timeout=120) as dl:
+        out_raw_path.write_bytes(dl.read())
+    return out_raw_path
+
+
+def generate_via_gemini(
+    image_path: Path,
+    prompt: str,
+    out_raw_path: Path,
+    *,
+    model: str = "gemini-2.5-flash-image",
+) -> Path:
+    """Call Google Gemini Image API and save the generated sprite sheet PNG."""
+    load_dotenv()
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY tidak ditemukan. Set GEMINI_API_KEY di environment atau file .env.")
+    b64, mime = _image_to_base64(image_path)
+    resp = _post_json(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}",
+        {
+            "contents": [{
+                "parts": [
+                    {"inline_data": {"mime_type": mime, "data": b64}},
+                    {"text": prompt},
+                ]
+            }],
+            "generationConfig": {"responseModalities": ["IMAGE"]},
+        },
+        headers={},
+    )
+    for part in resp["candidates"][0]["content"]["parts"]:
+        inline = part.get("inlineData") or part.get("inline_data")
+        if inline and "data" in inline:
+            out_raw_path.parent.mkdir(parents=True, exist_ok=True)
+            out_raw_path.write_bytes(base64.b64decode(inline["data"]))
+            return out_raw_path
+    raise RuntimeError("Gemini API tidak mengembalikan data gambar.")
+
+
+def generate_and_slice_sprite_sheet(
+    image_path: Path,
+    action: str,
+    output_dir: Path,
+    *,
+    provider: str = "together",
+    model: str | None = None,
+    cols: int = 4,
+    rows: int = 2,
+    facing: str = "right",
+    label: str = "anim",
+    fps: int = 10,
+    pixel_art: bool = True,
+    body_type: str = "auto",
+) -> dict[str, Any]:
+    """Generate a sprite sheet via API (Together AI, FLUX.1 Kontext, or Gemini) and slice it locally."""
+    prompt = build_sprite_sheet_prompt(
+        action,
+        cols=cols,
+        rows=rows,
+        facing=facing,
+        pixel_art=pixel_art,
+        body_type=body_type,
+    )
+    raw_path = output_dir / "raw_sheet.png"
+    if provider == "together":
+        generate_via_together(image_path, prompt, raw_path, model=model or "black-forest-labs/FLUX.2-dev")
+    elif provider == "flux":
+        generate_via_flux_kontext(image_path, prompt, raw_path, model=model or "fal-ai/flux-pro/kontext")
+    elif provider == "gemini":
+        generate_via_gemini(image_path, prompt, raw_path, model=model or "gemini-2.5-flash-image")
+    else:
+        raise ValueError(f"Unsupported provider: {provider} (choose 'together', 'flux', or 'gemini')")
+
+    sliced = slice_sprite_sheet(raw_path, output_dir, cols=cols, rows=rows, label=label, fps=fps)
+    return {"raw_sheet": str(raw_path), "prompt": prompt, **sliced}

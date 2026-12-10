@@ -1,0 +1,273 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  useStudio,
+  type FacingDirection,
+} from "@/components/StudioProvider";
+import type { BodyType, PresetCategory } from "@/lib/api";
+
+const FACING_OPTIONS: { value: FacingDirection; label: string }[] = [
+  { value: "right", label: "Right" },
+  { value: "left", label: "Left" },
+  { value: "front", label: "Front" },
+];
+
+const BODY_OPTIONS: { value: BodyType; label: string }[] = [
+  { value: "auto", label: "Auto" },
+  { value: "non_humanoid", label: "Non-humanoid" },
+];
+
+export function AnimationComposer() {
+  const { state, actions, meta } = useStudio();
+  const [category, setCategory] = useState<PresetCategory>("general");
+
+  const visiblePresets = useMemo(
+    () => meta.presets.filter((p) => (p.category ?? "general") === category),
+    [meta.presets, category]
+  );
+
+  const activePreset = useMemo(
+    () => meta.presets.find((p) => p.id === state.activePresetId) ?? null,
+    [meta.presets, state.activePresetId]
+  );
+
+  const generalCount = meta.presets.filter((p) => (p.category ?? "general") === "general").length;
+  const nonHumanoidCount = meta.presets.filter((p) => p.category === "non_humanoid").length;
+  const weaponCount = meta.presets.filter((p) => p.category === "weapon").length;
+
+  const handleBodyChange = (next: BodyType) => {
+    actions.setBodyType(next);
+    if (next === "non_humanoid") {
+      setCategory("non_humanoid");
+      const firstNh = meta.presets.find((p) => p.category === "non_humanoid");
+      if (firstNh && activePreset?.category !== "non_humanoid") {
+        actions.applyPreset(firstNh);
+      }
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+            Character anatomy
+          </span>
+          <span className="text-[11px] text-[var(--ink-secondary)]">
+            {state.bodyType === "non_humanoid"
+              ? "No human limbs added"
+              : "Matches reference"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 rounded-lg bg-[var(--bg-subtle)] p-1">
+          {BODY_OPTIONS.map((opt) => {
+            const active = state.bodyType === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handleBodyChange(opt.value)}
+                className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
+                  active
+                    ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {state.bodyType === "non_humanoid" ? (
+          <p className="mt-1.5 text-[11.5px] text-[var(--ink-secondary)]">
+            Locks silhouette for bots, slimes, pets, or floating characters — prevents AI from inventing legs, hands, neck, or hair.
+          </p>
+        ) : null}
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <label
+            htmlFor="animation-prompt"
+            className="text-[14px] font-semibold text-[var(--ink-primary)]"
+          >
+            Animation prompt
+          </label>
+          <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
+            4×2 grid · 8 frames
+          </span>
+        </div>
+
+        <div className="mb-2.5 inline-flex flex-wrap rounded-lg bg-[var(--bg-subtle)] p-0.5 text-[12px]">
+          <button
+            type="button"
+            onClick={() => setCategory("general")}
+            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+              category === "general"
+                ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            General ({generalCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setCategory("non_humanoid")}
+            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+              category === "non_humanoid"
+                ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            Non-humanoid ({nonHumanoidCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setCategory("weapon")}
+            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+              category === "weapon"
+                ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            Weapon ({weaponCount})
+          </button>
+        </div>
+
+        <div className="mb-2.5 flex flex-wrap gap-1.5">
+          {visiblePresets.map((preset) => {
+            const isSelected = state.activePresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => actions.applyPreset(preset)}
+                className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                  isSelected
+                    ? "bg-[var(--ink-primary)] text-white"
+                    : "bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {activePreset?.requires ? (
+          <p className="mb-2 rounded-md border border-[#fde68a] bg-[#fffbeb] px-2.5 py-1.5 text-[11.5px] text-[#92400e]">
+            Requires asset: {activePreset.requires}.
+          </p>
+        ) : null}
+
+        <textarea
+          id="animation-prompt"
+          rows={4}
+          value={state.prompt}
+          onChange={(e) => actions.setPrompt(e.target.value)}
+          placeholder="Describe each phase of the 8-frame animation..."
+          className="w-full resize-none rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13px] leading-relaxed text-[var(--ink-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-white"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="model-select"
+          className="mb-1.5 block text-[13px] font-medium text-[var(--ink-primary)]"
+        >
+          Model
+        </label>
+        <select
+          id="model-select"
+          value={state.modelId}
+          onChange={(e) => actions.setModelId(e.target.value)}
+          className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)] focus:bg-white"
+        >
+          {meta.models.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label} (${m.cost_usd.toFixed(3)})
+              {m.recommended ? " — Recommended" : ""}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">
+          {meta.selectedModel.note}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <span className="mb-1.5 block text-[13px] font-medium text-[var(--ink-primary)]">
+            Facing
+          </span>
+          <div className="grid grid-cols-3 rounded-lg bg-[var(--bg-subtle)] p-1">
+            {FACING_OPTIONS.map((opt) => {
+              const active = state.facing === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => actions.setFacing(opt.value)}
+                  className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
+                    active
+                      ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="fps-range"
+              className="text-[13px] font-medium text-[var(--ink-primary)]"
+            >
+              Playback
+            </label>
+            <span className="font-mono text-[12px] text-[var(--ink-secondary)]">
+              {state.fps} fps
+            </span>
+          </div>
+          <div className="flex h-[34px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3">
+            <input
+              id="fps-range"
+              type="range"
+              min={6}
+              max={16}
+              step={1}
+              value={state.fps}
+              onChange={(e) => actions.setFps(Number(e.target.value))}
+              className="w-full accent-[var(--accent-primary)]"
+            />
+          </div>
+        </div>
+      </div>
+
+      {state.error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2.5 text-[12px] text-[var(--status-err)]"
+        >
+          {state.error}
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        disabled={!meta.canGenerate}
+        onClick={() => void actions.generate()}
+        className="flex h-10 w-full items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:translate-y-px disabled:cursor-not-allowed disabled:bg-[#93c5fd]"
+      >
+        {state.isGenerating
+          ? `Generating sprite sheet (${state.elapsedSeconds}s)...`
+          : "Generate sprite sheet"}
+      </button>
+    </section>
+  );
+}

@@ -1,0 +1,165 @@
+{
+  "canvas_size": [
+    34,
+    44
+  ],
+  "pad": 12,
+  "bones": {
+    "torso": {
+      "file": "torso.png",
+      "parent": null,
+      "anchor": [
+        17,
+        25
+      ],
+      "pivot": [
+        5,
+        10
+      ],
+      "z": 5
+    },
+    "backpack": {
+      "file": "backpack.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        -5,
+        -5
+      ],
+      "pivot": [
+        5,
+        5
+      ],
+      "z": 3
+    },
+    "scarf_tail": {
+      "file": "scarf_tail.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        -3,
+        -9
+      ],
+      "pivot": [
+        6,
+        1
+      ],
+      "z": 7
+    },
+    "head": {
+      "file": "head.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        0,
+        -10
+      ],
+      "pivot": [
+        8,
+        13
+      ],
+      "z": 6
+    },
+    "back_upper_arm": {
+      "file": "back_upper_arm.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        2,
+        -8
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 1
+    },
+    "back_forearm": {
+      "file": "back_forearm.png",
+      "parent": "back_upper_arm",
+      "offset_from_parent": [
+        0,
+        4
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 2
+    },
+    "front_upper_arm": {
+      "file": "front_upper_arm.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        -1,
+        -8
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 8
+    },
+    "front_forearm": {
+      "file": "front_forearm.png",
+      "parent": "front_upper_arm",
+      "offset_from_parent": [
+        0,
+        4
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 9
+    },
+    "back_thigh": {
+      "file": "back_thigh.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        1,
+        0
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 1
+    },
+    "back_calf": {
+      "file": "back_calf.png",
+      "parent": "back_thigh",
+      "offset_from_parent": [
+        0,
+        5
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 2
+    },
+    "front_thigh": {
+      "file": "front_thigh.png",
+      "parent": "torso",
+      "offset_from_parent": [
+        -1,
+        0
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 4
+    },
+    "front_calf": {
+      "file": "front_calf.png",
+      "parent": "front_thigh",
+      "offset_from_parent": [
+        0,
+        5
+      ],
+      "pivot": [
+        2,
+        2
+      ],
+      "z": 4
+    }
+  }
+}

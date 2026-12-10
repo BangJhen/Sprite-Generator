@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Generated outputs & local SQLite DB
+output/
+output_frames/
+*.db
+*.sqlite
+*.sqlite3
+
+# Large design scratch files
+*.psd
+
+# Next.js frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.vercel/
+frontend/.env*
+
+# macOS / OS
+.DS_Store
+
+# Installed third-party agent skills (reproducible via skills-lock.json)
+.agents/skills/
