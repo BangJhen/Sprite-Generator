@@ -4,31 +4,58 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useStudio } from "@/components/StudioProvider";
 import { assetUrl, type GenerateResult } from "@/lib/api";
 
-type ActionSlot = "idle" | "walk" | "jump" | "attack" | "defense";
+type PlayerSlot =
+  | "idle"
+  | "walk"
+  | "jump"
+  | "attack"
+  | "defense"
+  | "hurt"
+  | "victory"
+  | "defeat";
 
-const SLOTS: { id: ActionSlot; label: string; keyHint: string }[] = [
+type EnemySlot = "idle" | "walk" | "attack" | "hurt" | "defeat";
+
+const PLAYER_SLOTS: { id: PlayerSlot; label: string; keyHint: string }[] = [
   { id: "idle", label: "Idle", keyHint: "Stand" },
   { id: "walk", label: "Walk / Run", keyHint: "A / D" },
   { id: "jump", label: "Jump", keyHint: "Space" },
   { id: "attack", label: "Attack", keyHint: "J" },
   { id: "defense", label: "Defense", keyHint: "K" },
+  { id: "hurt", label: "Hurt", keyHint: "On Hit" },
+  { id: "victory", label: "Victory", keyHint: "Win" },
+  { id: "defeat", label: "Defeat", keyHint: "KO" },
 ];
 
-const SLOT_LABEL_REGEX: Record<ActionSlot, RegExp> = {
+const ENEMY_SLOTS: { id: EnemySlot; label: string }[] = [
+  { id: "idle", label: "Enemy Idle" },
+  { id: "walk", label: "Enemy Walk" },
+  { id: "attack", label: "Enemy Attack" },
+  { id: "hurt", label: "Enemy Hurt" },
+  { id: "defeat", label: "Enemy Defeat" },
+];
+
+const SLOT_LABEL_REGEX: Record<PlayerSlot, RegExp> = {
   idle: /(^|[_\s-])(idle|nh_idle|hover|float|breath)([_\s-(]|$)/i,
   walk: /(^|[_\s-])(walk|run|side_run|nh_move|glide|dash|stride)([_\s-(]|$)/i,
   jump: /(^|[_\s-])(jump|nh_hop|hop|boost|leap)([_\s-(]|$)/i,
   attack:
     /(^|[_\s-])(punch|kick|sword_slash|slash|attack|shoot|rifle_shoot|rifle|bow_shot|bow|magic_cast|magic|cast|nh_pulse|pulse|tackle)([_\s-(]|$)/i,
   defense: /(^|[_\s-])(block|defense|guard|shield|nh_guard|crouch)([_\s-(]|$)/i,
+  hurt: /(^|[_\s-])(hurt|nh_hurt|hit|damage|stagger)([_\s-(]|$)/i,
+  victory: /(^|[_\s-])(victory|win|cheer|nh_celebrate|celebrate)([_\s-(]|$)/i,
+  defeat: /(^|[_\s-])(defeat|ko|die|death|fall|collapse)([_\s-(]|$)/i,
 };
 
-const SLOT_PROMPT_REGEX: Record<ActionSlot, RegExp> = {
+const SLOT_PROMPT_REGEX: Record<PlayerSlot, RegExp> = {
   idle: /\b(breathing idle|hovering|floating idle)\b/i,
   walk: /\b(walking cycle|running cycle|forward travel|forward glide)\b/i,
   jump: /\b(jump sequence|airborne jump|upward jump)\b/i,
   attack: /\b(sword slash|punch attack|front kick|firing muzzle|magic spell|energy pulse)\b/i,
   defense: /\b(defensive guard|braced guard|defensive brace|crouch and duck)\b/i,
+  hurt: /\b(hit reaction|knockback stagger|dizzy or shocked)\b/i,
+  victory: /\b(victory celebration|joyful celebration|fist pump)\b/i,
+  defeat: /\b(knock-out collapse|lying defeated)\b/i,
 };
 
 interface LoadedClip {
@@ -60,20 +87,19 @@ interface DamagePop {
 const WORLD_W = 800;
 const WORLD_H = 420;
 const GROUND_Y = 356;
+const PLAYER_MAX_HP = 100;
+const ENEMY_MAX_HP = 150;
 
 const PLATFORMS = [
   { x: 140, y: 268, w: 144, h: 16 },
   { x: 430, y: 214, w: 160, h: 16 },
 ];
 
-const DUMMY = { x: 650, y: GROUND_Y, w: 36, h: 64 };
-
 function pickBestJobForSlot(
   items: GenerateResult[],
-  slot: ActionSlot
+  slot: PlayerSlot
 ): string {
   const labelRx = SLOT_LABEL_REGEX[slot];
-  // 1. Prefer exact label match (and prefer non-mirrored / right-facing base animation first)
   const labelMatches = items.filter((item) => labelRx.test(item.label));
   if (labelMatches.length > 0) {
     const preferred =
@@ -83,41 +109,115 @@ function pickBestJobForSlot(
     return preferred.job_id;
   }
 
-  // 2. Fallback to strict multi-word prompt regex (avoids matching "stand"/"crouch" inside "victory")
   const promptRx = SLOT_PROMPT_REGEX[slot];
   const promptMatch = items.find((item) => promptRx.test(item.prompt));
-  if (promptMatch) {
-    return promptMatch.job_id;
-  }
+  if (promptMatch) return promptMatch.job_id;
 
-  // 3. Final fallback: prefer idle animation instead of random newest item (like victory)
+  // Fallback to walk or idle if an optional combat state wasn't generated yet
+  if (slot === "defeat" || slot === "hurt") {
+    const idleItem = items.find((item) => SLOT_LABEL_REGEX.idle.test(item.label));
+    if (idleItem) return idleItem.job_id;
+  }
   if (slot !== "idle") {
-    const idleFallback = items.find((item) => SLOT_LABEL_REGEX.idle.test(item.label));
-    if (idleFallback) return idleFallback.job_id;
+    const idleItem = items.find((item) => SLOT_LABEL_REGEX.idle.test(item.label));
+    if (idleItem) return idleItem.job_id;
   }
   return items[0]?.job_id ?? "";
+}
+
+function preloadClipMap<T extends string>(
+  slots: Record<T, string>,
+  byId: Map<string, GenerateResult>,
+  targetRef: React.MutableRefObject<Partial<Record<T, LoadedClip>>>
+): () => void {
+  let cancelled = false;
+  (Object.keys(slots) as T[]).forEach((slot) => {
+    const jobId = slots[slot];
+    const job = byId.get(jobId);
+    if (!job) {
+      delete targetRef.current[slot];
+      return;
+    }
+    const imgs: HTMLImageElement[] = [];
+    let loadedCount = 0;
+    job.frame_urls.forEach((u, idx) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        loadedCount += 1;
+        if (!cancelled && loadedCount === job.frame_urls.length) {
+          targetRef.current[slot] = {
+            jobId: job.job_id,
+            fps: job.fps,
+            facing: job.facing,
+            images: imgs,
+          };
+        }
+      };
+      img.src = assetUrl(u);
+      imgs[idx] = img;
+    });
+  });
+  return () => {
+    cancelled = true;
+  };
 }
 
 export function PixelSandbox() {
   const { state } = useStudio();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [selectedCharId, setSelectedCharId] = useState<string>(
-    () =>
+  const [selectedCharId, setSelectedCharId] = useState<string>(() => {
+    const preferred =
       state.selectedCharacter?.character_id ??
       state.result?.character_id ??
+      state.characters.find((c) => c.animation_count > 0 && !/golem|boss|enemy/i.test(c.name))
+        ?.character_id ??
       state.characters[0]?.character_id ??
-      "all"
-  );
+      "all";
+    return preferred;
+  });
+
+  const [enemyCharId, setEnemyCharId] = useState<string>(() => {
+    const golem = state.characters.find(
+      (c) =>
+        c.animation_count > 0 &&
+        c.character_id !== (state.selectedCharacter?.character_id ?? "") &&
+        /golem|boss|enemy|slime|monster|orc/i.test(c.name)
+    );
+    if (golem) return golem.character_id;
+    const other = state.characters.find(
+      (c) =>
+        c.animation_count > 0 &&
+        c.character_id !==
+          (state.selectedCharacter?.character_id ?? state.characters[0]?.character_id ?? "")
+    );
+    return other?.character_id ?? "dummy";
+  });
+
+  const [rigTab, setRigTab] = useState<"player" | "enemy">("player");
   const [spriteScale, setSpriteScale] = useState<number>(1.15);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+
   const [hudState, setHudState] = useState<{
-    action: ActionSlot;
+    action: PlayerSlot;
     frame: number;
     total: number;
-    grounded: boolean;
+    playerHp: number;
+    enemyHp: number;
+    enemyAction: EnemySlot;
+    outcome: "fighting" | "victory" | "defeat";
     hits: number;
-  }>({ action: "idle", frame: 1, total: 8, grounded: true, hits: 0 });
+  }>({
+    action: "idle",
+    frame: 1,
+    total: 8,
+    playerHp: PLAYER_MAX_HP,
+    enemyHp: ENEMY_MAX_HP,
+    enemyAction: "idle",
+    outcome: "fighting",
+    hits: 0,
+  });
 
   const pool = useMemo(() => {
     if (selectedCharId === "all") return state.history;
@@ -125,80 +225,114 @@ export function PixelSandbox() {
     return matched.length > 0 ? matched : state.history;
   }, [state.history, selectedCharId]);
 
-  const defaultSlots = useMemo<Record<ActionSlot, string>>(
+  const enemyPool = useMemo(() => {
+    if (enemyCharId === "dummy") return [];
+    const matched = state.history.filter((h) => h.character_id === enemyCharId);
+    return matched.length > 0 ? matched : state.history;
+  }, [state.history, enemyCharId]);
+
+  const enemyCharObj = useMemo(
+    () => state.characters.find((c) => c.character_id === enemyCharId) ?? null,
+    [state.characters, enemyCharId]
+  );
+
+  const defaultSlots = useMemo<Record<PlayerSlot, string>>(
     () => ({
       idle: pickBestJobForSlot(pool, "idle"),
       walk: pickBestJobForSlot(pool, "walk"),
       jump: pickBestJobForSlot(pool, "jump"),
       attack: pickBestJobForSlot(pool, "attack"),
       defense: pickBestJobForSlot(pool, "defense"),
+      hurt: pickBestJobForSlot(pool, "hurt"),
+      victory: pickBestJobForSlot(pool, "victory"),
+      defeat: pickBestJobForSlot(pool, "defeat"),
     }),
     [pool]
   );
 
-  const [slotOverrides, setSlotOverrides] = useState<Partial<Record<ActionSlot, string>>>({});
-  const [slotFlipped, setSlotFlipped] = useState<Partial<Record<ActionSlot, boolean>>>({});
+  const defaultEnemySlots = useMemo<Record<EnemySlot, string>>(
+    () => ({
+      idle: pickBestJobForSlot(enemyPool, "idle"),
+      walk: pickBestJobForSlot(enemyPool, "walk"),
+      attack: pickBestJobForSlot(enemyPool, "attack"),
+      hurt: pickBestJobForSlot(enemyPool, "hurt"),
+      defeat: pickBestJobForSlot(enemyPool, "defeat"),
+    }),
+    [enemyPool]
+  );
 
-  const activeSlots: Record<ActionSlot, string> = useMemo(
+  const [slotOverrides, setSlotOverrides] = useState<Partial<Record<PlayerSlot, string>>>({});
+  const [slotFlipped, setSlotFlipped] = useState<Partial<Record<PlayerSlot, boolean>>>({});
+  const [enemyOverrides, setEnemyOverrides] = useState<Partial<Record<EnemySlot, string>>>({});
+  const [enemyFlipped, setEnemyFlipped] = useState<Partial<Record<EnemySlot, boolean>>>({});
+
+  const activeSlots: Record<PlayerSlot, string> = useMemo(
     () => ({
       idle: slotOverrides.idle ?? defaultSlots.idle,
       walk: slotOverrides.walk ?? defaultSlots.walk,
       jump: slotOverrides.jump ?? defaultSlots.jump,
       attack: slotOverrides.attack ?? defaultSlots.attack,
       defense: slotOverrides.defense ?? defaultSlots.defense,
+      hurt: slotOverrides.hurt ?? defaultSlots.hurt,
+      victory: slotOverrides.victory ?? defaultSlots.victory,
+      defeat: slotOverrides.defeat ?? defaultSlots.defeat,
     }),
     [slotOverrides, defaultSlots]
   );
 
-  const clipsRef = useRef<Partial<Record<ActionSlot, LoadedClip>>>({});
+  const activeEnemySlots: Record<EnemySlot, string> = useMemo(
+    () => ({
+      idle: enemyOverrides.idle ?? defaultEnemySlots.idle,
+      walk: enemyOverrides.walk ?? defaultEnemySlots.walk,
+      attack: enemyOverrides.attack ?? defaultEnemySlots.attack,
+      hurt: enemyOverrides.hurt ?? defaultEnemySlots.hurt,
+      defeat: enemyOverrides.defeat ?? defaultEnemySlots.defeat,
+    }),
+    [enemyOverrides, defaultEnemySlots]
+  );
+
+  const clipsRef = useRef<Partial<Record<PlayerSlot, LoadedClip>>>({});
+  const enemyClipsRef = useRef<Partial<Record<EnemySlot, LoadedClip>>>({});
   const keysRef = useRef<Record<string, boolean>>({});
-  const virtualActionRef = useRef<ActionSlot | null>(null);
+  const virtualActionRef = useRef<PlayerSlot | null>(null);
+  const resetQueueRef = useRef<boolean>(false);
+
   const scaleRef = useRef<number>(spriteScale);
-  const flippedRef = useRef<Partial<Record<ActionSlot, boolean>>>(slotFlipped);
+  const flippedRef = useRef<Partial<Record<PlayerSlot, boolean>>>(slotFlipped);
+  const enemyFlippedRef = useRef<Partial<Record<EnemySlot, boolean>>>(enemyFlipped);
+  const hasEnemyActorRef = useRef<boolean>(enemyCharId !== "dummy");
+
   useEffect(() => {
     scaleRef.current = spriteScale;
   }, [spriteScale]);
+
   useEffect(() => {
     flippedRef.current = slotFlipped;
   }, [slotFlipped]);
 
-  // Preload HTMLImageElement arrays for every assigned slot
   useEffect(() => {
-    let cancelled = false;
+    enemyFlippedRef.current = enemyFlipped;
+  }, [enemyFlipped]);
+
+  useEffect(() => {
+    hasEnemyActorRef.current = enemyCharId !== "dummy";
+    resetQueueRef.current = true;
+  }, [enemyCharId]);
+
+  // Preload player & enemy clips
+  useEffect(() => {
     const byId = new Map(state.history.map((h) => [h.job_id, h]));
-
-    (Object.keys(activeSlots) as ActionSlot[]).forEach((slot) => {
-      const jobId = activeSlots[slot];
-      const job = byId.get(jobId);
-      if (!job) {
-        delete clipsRef.current[slot];
-        return;
-      }
-      const imgs: HTMLImageElement[] = [];
-      let loadedCount = 0;
-      job.frame_urls.forEach((u, idx) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          loadedCount += 1;
-          if (!cancelled && loadedCount === job.frame_urls.length) {
-            clipsRef.current[slot] = {
-              jobId: job.job_id,
-              fps: job.fps,
-              facing: job.facing,
-              images: imgs,
-            };
-          }
-        };
-        img.src = assetUrl(u);
-        imgs[idx] = img;
-      });
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    return preloadClipMap(activeSlots, byId, clipsRef);
   }, [activeSlots, state.history]);
+
+  useEffect(() => {
+    if (enemyCharId === "dummy") {
+      enemyClipsRef.current = {};
+      return;
+    }
+    const byId = new Map(state.history.map((h) => [h.job_id, h]));
+    return preloadClipMap(activeEnemySlots, byId, enemyClipsRef);
+  }, [activeEnemySlots, enemyCharId, state.history]);
 
   // Keyboard bindings
   useEffect(() => {
@@ -213,6 +347,11 @@ export function PixelSandbox() {
       if (k === "f" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         setIsFullscreen((prev) => !prev);
+        return;
+      }
+      if (k === "r" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        resetQueueRef.current = true;
         return;
       }
       if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
@@ -231,7 +370,7 @@ export function PixelSandbox() {
     };
   }, []);
 
-  // 60 FPS Pixel Arena Game Loop
+  // 60 FPS Combat + Arena Game Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -242,19 +381,33 @@ export function PixelSandbox() {
     let lastTime = performance.now();
 
     const player = {
-      x: 220,
+      x: 180,
       y: GROUND_Y,
       vx: 0,
       vy: 0,
       facing: 1 as 1 | -1,
       grounded: true,
-      action: "idle" as ActionSlot,
+      hp: PLAYER_MAX_HP,
+      action: "idle" as PlayerSlot,
       animTime: 0,
       attackLock: 0,
       attackHasHit: false,
+      hurtLock: 0,
+      flash: 0,
     };
 
-    const dummy = {
+    const enemy = {
+      x: 630,
+      y: GROUND_Y,
+      vx: 0,
+      facing: -1 as 1 | -1,
+      hp: ENEMY_MAX_HP,
+      action: "idle" as EnemySlot,
+      animTime: 0,
+      attackLock: 0,
+      attackHasHit: false,
+      attackCooldown: 1.0,
+      hurtLock: 0,
       flash: 0,
       wobble: 0,
       hits: 0,
@@ -269,19 +422,45 @@ export function PixelSandbox() {
     const pops: DamagePop[] = [];
     let hudTick = 0;
 
-    const triggerAttack = () => {
-      const clip = clipsRef.current.attack ?? clipsRef.current.idle;
-      const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.55;
-      player.action = "attack";
+    const resetFight = () => {
+      player.x = 180;
+      player.y = GROUND_Y;
+      player.vx = 0;
+      player.vy = 0;
+      player.facing = 1;
+      player.grounded = true;
+      player.hp = PLAYER_MAX_HP;
+      player.action = "idle";
       player.animTime = 0;
-      player.attackLock = Math.max(0.35, Math.min(1.1, dur));
-      player.attackHasHit = false;
+      player.attackLock = 0;
+      player.hurtLock = 0;
+      player.flash = 0;
+
+      enemy.x = 630;
+      enemy.y = GROUND_Y;
+      enemy.vx = 0;
+      enemy.facing = -1;
+      enemy.hp = ENEMY_MAX_HP;
+      enemy.action = "idle";
+      enemy.animTime = 0;
+      enemy.attackLock = 0;
+      enemy.attackCooldown = 0.9;
+      enemy.hurtLock = 0;
+      enemy.flash = 0;
+      enemy.wobble = 0;
+      enemy.hits = 0;
+
+      particles.length = 0;
+      pops.length = 0;
     };
 
-    const spawnHitFx = (x: number, y: number, crit: boolean) => {
-      const colors = crit
-        ? ["#facc15", "#fb923c", "#ffffff"]
-        : ["#38bdf8", "#34d399", "#ffffff"];
+    const spawnHitFx = (
+      x: number,
+      y: number,
+      text: string,
+      color: string,
+      sparkColors: string[]
+    ) => {
       for (let i = 0; i < 12; i++) {
         const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
         const spd = 70 + Math.random() * 140;
@@ -291,22 +470,30 @@ export function PixelSandbox() {
           vx: Math.cos(angle) * spd,
           vy: Math.sin(angle) * spd - 40,
           life: 0.35 + Math.random() * 0.2,
-          color: colors[i % colors.length],
+          color: sparkColors[i % sparkColors.length],
           size: Math.random() > 0.5 ? 4 : 3,
         });
       }
       pops.push({
-        x: x + (Math.random() * 18 - 9),
+        x: x + (Math.random() * 16 - 8),
         y: y - 24,
         vy: -55,
-        life: 0.75,
-        text: crit ? "CRIT -28" : "-15",
-        color: crit ? "#f59e0b" : "#ef4444",
+        life: 0.8,
+        text,
+        color,
       });
     };
 
+    const triggerPlayerAttack = () => {
+      const clip = clipsRef.current.attack ?? clipsRef.current.idle;
+      const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.55;
+      player.action = "attack";
+      player.animTime = 0;
+      player.attackLock = Math.max(0.38, Math.min(0.95, dur));
+      player.attackHasHit = false;
+    };
+
     const drawPixelWorld = (dt: number) => {
-      // Sky bands (crisp pixel sky)
       const skyBands = ["#cfe9ff", "#dff1ff", "#eef7ff", "#f8fbff"];
       const bandH = Math.ceil(GROUND_Y / skyBands.length);
       skyBands.forEach((col, i) => {
@@ -314,13 +501,11 @@ export function PixelSandbox() {
         ctx.fillRect(0, i * bandH, WORLD_W, bandH);
       });
 
-      // Pixel Sun
       ctx.fillStyle = "#fde68a";
       ctx.fillRect(686, 36, 44, 44);
       ctx.fillStyle = "#fef08a";
       ctx.fillRect(692, 42, 32, 32);
 
-      // Drifting pixel clouds
       ctx.fillStyle = "#ffffff";
       clouds.forEach((c) => {
         c.x += dt * 10;
@@ -333,7 +518,6 @@ export function PixelSandbox() {
         ctx.fillStyle = "#ffffff";
       });
 
-      // Parallax distant pixel hills
       const parallax = (player.x - WORLD_W / 2) * 0.06;
       ctx.fillStyle = "#b8d8be";
       for (let i = -1; i < 6; i++) {
@@ -349,7 +533,6 @@ export function PixelSandbox() {
         ctx.fillRect(hx + 28, GROUND_Y - 56, 74, 12);
       }
 
-      // Floating pixel platforms
       PLATFORMS.forEach((p) => {
         ctx.fillStyle = "#18181b";
         ctx.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4);
@@ -363,7 +546,6 @@ export function PixelSandbox() {
         }
       });
 
-      // Ground tiles (grass top + pixel dirt blocks)
       ctx.fillStyle = "#18181b";
       ctx.fillRect(0, GROUND_Y, WORLD_W, 2);
       ctx.fillStyle = "#22c55e";
@@ -381,42 +563,107 @@ export function PixelSandbox() {
           ctx.fillRect(tx, ty, 24, 12);
         }
       }
+    };
 
-      // Interactive Pixel Training Dummy
-      const wobbleX = dummy.wobble > 0 ? Math.round(Math.sin(dummy.wobble * 48) * 5) : 0;
-      const dx = DUMMY.x + wobbleX;
-      const dy = DUMMY.y;
-      // Wooden post
+    const drawDummy = () => {
+      const wobbleX = enemy.wobble > 0 ? Math.round(Math.sin(enemy.wobble * 48) * 5) : 0;
+      const dx = enemy.x + wobbleX;
+      const dy = GROUND_Y;
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 5, dy - 62, 10, 62);
       ctx.fillStyle = "#78350f";
       ctx.fillRect(dx - 3, dy - 60, 6, 60);
-      // Crossbar arms
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 20, dy - 44, 40, 8);
       ctx.fillStyle = "#92400e";
       ctx.fillRect(dx - 18, dy - 42, 36, 4);
-      // Straw torso + target
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 14, dy - 56, 28, 34);
-      ctx.fillStyle = dummy.flash > 0 ? "#ffffff" : "#f59e0b";
+      ctx.fillStyle = enemy.flash > 0 ? "#ffffff" : "#f59e0b";
       ctx.fillRect(dx - 12, dy - 54, 24, 30);
-      if (dummy.flash <= 0) {
+      if (enemy.flash <= 0) {
         ctx.fillStyle = "#ef4444";
         ctx.fillRect(dx - 6, dy - 46, 12, 12);
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(dx - 2, dy - 42, 4, 4);
       }
-      // Dummy head
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 10, dy - 72, 20, 16);
-      ctx.fillStyle = dummy.flash > 0 ? "#ffffff" : "#fde68a";
+      ctx.fillStyle = enemy.flash > 0 ? "#ffffff" : "#fde68a";
       ctx.fillRect(dx - 8, dy - 70, 16, 12);
+    };
+
+    const drawSpriteActor = (
+      x: number,
+      y: number,
+      facing: 1 | -1,
+      clip: LoadedClip | undefined,
+      animTime: number,
+      holdLastFrame: boolean,
+      manualInvert: boolean,
+      scaleMultiplier: number,
+      hp: number,
+      maxHp: number,
+      hpColor: string
+    ): { idx: number; total: number } => {
+      let curIdx = 0;
+      let totalFrames = 1;
+      let topY = y - 100;
+
+      if (clip && clip.images.length > 0) {
+        totalFrames = clip.images.length;
+        const rawIdx = Math.floor(animTime * clip.fps);
+        curIdx = holdLastFrame ? Math.min(totalFrames - 1, rawIdx) : rawIdx % totalFrames;
+        const frameImg = clip.images[curIdx];
+        if (frameImg && frameImg.complete && frameImg.naturalWidth > 0) {
+          const drawH = Math.round(108 * scaleRef.current * scaleMultiplier);
+          const drawW = Math.round((frameImg.naturalWidth / frameImg.naturalHeight) * drawH);
+          const nativeDir = clip.facing === "left" ? -1 : 1;
+          const needFlip = (facing !== nativeDir) !== manualInvert;
+          const bottomPadOffset = Math.round(drawH * 0.085);
+          topY = Math.round(y - drawH + bottomPadOffset);
+
+          ctx.save();
+          ctx.translate(Math.round(x), Math.round(y));
+          if (needFlip) ctx.scale(-1, 1);
+          ctx.drawImage(
+            frameImg,
+            Math.round(-drawW / 2),
+            Math.round(-drawH + bottomPadOffset),
+            drawW,
+            drawH
+          );
+          ctx.restore();
+        }
+      } else {
+        ctx.fillStyle = hpColor;
+        ctx.fillRect(Math.round(x - 16), Math.round(y - 48), 32, 48);
+      }
+
+      // Floating pixel HP bar above character
+      const barW = 54;
+      const barH = 7;
+      const bx = Math.round(x - barW / 2);
+      const by = Math.max(14, topY - 10);
+      const pct = Math.max(0, Math.min(1, hp / maxHp));
+      ctx.fillStyle = "#18181b";
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.fillStyle = "#3f3f46";
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = hpColor;
+      ctx.fillRect(bx, by, Math.round(barW * pct), barH);
+
+      return { idx: curIdx, total: totalFrames };
     };
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+
+      if (resetQueueRef.current) {
+        resetQueueRef.current = false;
+        resetFight();
+      }
 
       const keys = keysRef.current;
       const vAct = virtualActionRef.current;
@@ -430,27 +677,70 @@ export function PixelSandbox() {
         virtualActionRef.current = null;
       }
 
-      if (dummy.flash > 0) dummy.flash = Math.max(0, dummy.flash - dt);
-      if (dummy.wobble > 0) dummy.wobble = Math.max(0, dummy.wobble - dt);
+      const enemyIsActor = hasEnemyActorRef.current;
+      const enemyAlive = !enemyIsActor || enemy.hp > 0;
+      const playerAlive = player.hp > 0;
 
-      // State & movement physics
-      if (player.attackLock > 0) {
+      if (enemy.flash > 0) enemy.flash = Math.max(0, enemy.flash - dt);
+      if (enemy.wobble > 0) enemy.wobble = Math.max(0, enemy.wobble - dt);
+      if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
+
+      // --- PLAYER UPDATE ---
+      if (!playerAlive) {
+        player.vx *= 0.78;
+        if (player.action !== "defeat") {
+          player.action = "defeat";
+          player.animTime = 0;
+        }
+      } else if (!enemyAlive && enemyIsActor) {
+        player.vx *= 0.78;
+        if (player.action !== "victory") {
+          player.action = "victory";
+          player.animTime = 0;
+        }
+      } else if (player.hurtLock > 0) {
+        player.hurtLock = Math.max(0, player.hurtLock - dt);
+        player.vx *= 0.85;
+        if (player.action !== "hurt") {
+          player.action = "hurt";
+          player.animTime = 0;
+        }
+      } else if (player.attackLock > 0) {
         player.attackLock = Math.max(0, player.attackLock - dt);
         player.vx *= 0.82;
-        // Check hit on dummy mid-attack
-        if (!player.attackHasHit && player.attackLock < 0.45) {
-          const dist = Math.abs(player.x - DUMMY.x);
-          const facingDummy = (DUMMY.x - player.x) * player.facing >= -20;
-          if (dist < 115 && facingDummy) {
+        if (!player.attackHasHit && player.attackLock < 0.48) {
+          const dist = Math.abs(player.x - enemy.x);
+          const facingEnemy = (enemy.x - player.x) * player.facing >= -24;
+          if (dist < 120 && facingEnemy && enemyAlive) {
             player.attackHasHit = true;
-            dummy.flash = 0.14;
-            dummy.wobble = 0.35;
-            dummy.hits += 1;
-            spawnHitFx(DUMMY.x, DUMMY.y - 42, dummy.hits % 3 === 0);
+            enemy.hits += 1;
+            const isCrit = enemy.hits % 3 === 0;
+            const dmg = isCrit ? 28 : 15;
+            enemy.flash = 0.14;
+            enemy.wobble = 0.35;
+            if (enemyIsActor) {
+              enemy.hp = Math.max(0, enemy.hp - dmg);
+              enemy.vx = player.facing * 95;
+              if (enemy.hp <= 0) {
+                enemy.action = "defeat";
+                enemy.animTime = 0;
+              } else {
+                enemy.hurtLock = 0.38;
+                enemy.action = "hurt";
+                enemy.animTime = 0;
+              }
+            }
+            spawnHitFx(
+              enemy.x,
+              enemy.y - 46,
+              isCrit ? `CRIT -${dmg}` : `-${dmg}`,
+              isCrit ? "#f59e0b" : "#ef4444",
+              isCrit ? ["#facc15", "#fb923c", "#ffffff"] : ["#38bdf8", "#34d399", "#ffffff"]
+            );
           }
         }
       } else if (wantAttack) {
-        triggerAttack();
+        triggerPlayerAttack();
       } else if (wantDefend && player.grounded) {
         player.vx *= 0.72;
         if (moveLeft && !moveRight) player.facing = -1;
@@ -479,7 +769,7 @@ export function PixelSandbox() {
           player.animTime = 0;
         }
 
-        const nextAction: ActionSlot = !player.grounded
+        const nextAction: PlayerSlot = !player.grounded
           ? "jump"
           : Math.abs(player.vx) > 15
             ? "walk"
@@ -490,7 +780,7 @@ export function PixelSandbox() {
         }
       }
 
-      // Integrate velocity + platform collisions
+      // Player physics + platform collision
       const prevY = player.y;
       player.x = Math.max(38, Math.min(WORLD_W - 38, player.x + player.vx * dt));
       player.vy += 1280 * dt;
@@ -512,64 +802,142 @@ export function PixelSandbox() {
           }
         }
       }
-
       if (player.y >= GROUND_Y) {
         player.y = GROUND_Y;
         player.vy = 0;
         player.grounded = true;
       }
-
       player.animTime += dt;
 
-      // Render world
+      // --- ENEMY AI UPDATE (Golem / Boss) ---
+      if (enemyIsActor) {
+        if (enemy.hp <= 0) {
+          enemy.vx *= 0.75;
+          if (enemy.action !== "defeat") {
+            enemy.action = "defeat";
+            enemy.animTime = 0;
+          }
+        } else if (!playerAlive) {
+          enemy.vx = 0;
+          if (enemy.action !== "idle") {
+            enemy.action = "idle";
+            enemy.animTime = 0;
+          }
+        } else if (enemy.hurtLock > 0) {
+          enemy.hurtLock = Math.max(0, enemy.hurtLock - dt);
+          enemy.vx *= 0.82;
+          if (enemy.action !== "hurt") {
+            enemy.action = "hurt";
+            enemy.animTime = 0;
+          }
+        } else if (enemy.attackLock > 0) {
+          enemy.attackLock = Math.max(0, enemy.attackLock - dt);
+          enemy.vx *= 0.78;
+          // Enemy deals hit mid-swing
+          if (!enemy.attackHasHit && enemy.attackLock < 0.36) {
+            enemy.attackHasHit = true;
+            const dist = Math.abs(player.x - enemy.x);
+            const playerSameHeight = Math.abs(player.y - GROUND_Y) < 42;
+            if (dist < 118 && playerSameHeight) {
+              const isGuarding = player.action === "defense";
+              const dmg = isGuarding ? 3 : 18;
+              player.hp = Math.max(0, player.hp - dmg);
+              player.flash = 0.14;
+              player.vx = enemy.facing * (isGuarding ? 55 : 140);
+              if (!isGuarding && player.hp > 0) {
+                player.hurtLock = 0.36;
+                player.action = "hurt";
+                player.animTime = 0;
+              }
+              spawnHitFx(
+                player.x,
+                player.y - 44,
+                isGuarding ? `BLOCK -${dmg}` : `-${dmg}`,
+                isGuarding ? "#38bdf8" : "#ef4444",
+                isGuarding ? ["#38bdf8", "#93c5fd", "#ffffff"] : ["#ef4444", "#fb923c", "#ffffff"]
+              );
+            }
+          }
+        } else {
+          if (enemy.attackCooldown > 0) {
+            enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+          }
+          const dx = player.x - enemy.x;
+          const absDx = Math.abs(dx);
+          enemy.facing = dx >= 0 ? 1 : -1;
+
+          if (absDx <= 96 && enemy.attackCooldown <= 0) {
+            const clip = enemyClipsRef.current.attack ?? enemyClipsRef.current.idle;
+            const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.65;
+            enemy.action = "attack";
+            enemy.animTime = 0;
+            enemy.attackLock = Math.max(0.55, Math.min(1.0, dur));
+            enemy.attackCooldown = 1.45;
+            enemy.attackHasHit = false;
+            enemy.vx = 0;
+          } else if (absDx > 86) {
+            enemy.vx = enemy.facing * 82;
+            if (enemy.action !== "walk") {
+              enemy.action = "walk";
+              enemy.animTime = 0;
+            }
+          } else {
+            enemy.vx = 0;
+            if (enemy.action !== "idle") {
+              enemy.action = "idle";
+              enemy.animTime = 0;
+            }
+          }
+        }
+
+        enemy.x = Math.max(48, Math.min(WORLD_W - 48, enemy.x + enemy.vx * dt));
+        enemy.animTime += dt;
+      }
+
+      // --- RENDER WORLD & ACTORS ---
       ctx.imageSmoothingEnabled = false;
       drawPixelWorld(dt);
 
-      // Draw current sprite frame
-      const clip =
+      if (enemyIsActor) {
+        const eClip =
+          enemyClipsRef.current[enemy.action] ??
+          enemyClipsRef.current.walk ??
+          enemyClipsRef.current.idle ??
+          Object.values(enemyClipsRef.current)[0];
+        drawSpriteActor(
+          enemy.x,
+          enemy.y,
+          enemy.facing,
+          eClip,
+          enemy.animTime,
+          enemy.action === "attack" || enemy.action === "defeat" || enemy.action === "hurt",
+          Boolean(enemyFlippedRef.current[enemy.action]),
+          1.25,
+          enemy.hp,
+          ENEMY_MAX_HP,
+          "#ef4444"
+        );
+      } else {
+        drawDummy();
+      }
+
+      const pClip =
         clipsRef.current[player.action] ??
         clipsRef.current.idle ??
         Object.values(clipsRef.current)[0];
-
-      let curIdx = 0;
-      let totalFrames = 1;
-      if (clip && clip.images.length > 0) {
-        totalFrames = clip.images.length;
-        const rawIdx = Math.floor(player.animTime * clip.fps);
-        curIdx =
-          player.action === "attack"
-            ? Math.min(totalFrames - 1, rawIdx)
-            : rawIdx % totalFrames;
-        const frameImg = clip.images[curIdx];
-        if (frameImg && frameImg.complete && frameImg.naturalWidth > 0) {
-          const targetH = Math.round(108 * scaleRef.current);
-          const drawH = targetH;
-          const drawW = Math.round((frameImg.naturalWidth / frameImg.naturalHeight) * drawH);
-
-          // Flip automatically if desired facing opposes the sheet's native facing (plus optional per-slot manual invert)
-          const nativeDir = clip.facing === "left" ? -1 : 1;
-          const manualInvert = Boolean(flippedRef.current[player.action]);
-          const needFlip = (player.facing !== nativeDir) !== manualInvert;
-
-          // Offset by ~8% bottom padding from sheet_slicer so feet sit flush on the ground line
-          const bottomPadOffset = Math.round(drawH * 0.085);
-          ctx.save();
-          ctx.translate(Math.round(player.x), Math.round(player.y));
-          if (needFlip) ctx.scale(-1, 1);
-          ctx.drawImage(
-            frameImg,
-            Math.round(-drawW / 2),
-            Math.round(-drawH + bottomPadOffset),
-            drawW,
-            drawH
-          );
-          ctx.restore();
-        }
-      } else {
-        // Fallback pixel placeholder if no sprite sheets generated yet
-        ctx.fillStyle = "#2563eb";
-        ctx.fillRect(Math.round(player.x - 16), Math.round(player.y - 48), 32, 48);
-      }
+      const pFrameInfo = drawSpriteActor(
+        player.x,
+        player.y,
+        player.facing,
+        pClip,
+        player.animTime,
+        player.action === "attack" || player.action === "defeat" || player.action === "hurt",
+        Boolean(flippedRef.current[player.action]),
+        1.0,
+        player.hp,
+        PLAYER_MAX_HP,
+        "#22c55e"
+      );
 
       // Update & draw hit particles
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -603,15 +971,43 @@ export function PixelSandbox() {
         ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
       }
 
+      // Victory / Defeat Arcade Banner Overlay
+      const outcome: "fighting" | "victory" | "defeat" = !playerAlive
+        ? "defeat"
+        : enemyIsActor && !enemyAlive
+          ? "victory"
+          : "fighting";
+
+      if (outcome !== "fighting") {
+        ctx.fillStyle = "rgba(24, 24, 27, 0.72)";
+        ctx.fillRect(WORLD_W / 2 - 190, 82, 380, 68);
+        ctx.strokeStyle = outcome === "victory" ? "#22c55e" : "#ef4444";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(WORLD_W / 2 - 190, 82, 380, 68);
+        ctx.font = "bold 24px monospace";
+        ctx.fillStyle = outcome === "victory" ? "#4ade80" : "#f87171";
+        ctx.fillText(
+          outcome === "victory" ? "VICTORY!" : "DEFEAT!",
+          WORLD_W / 2,
+          114
+        );
+        ctx.font = "bold 12px monospace";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("Press R or click Reset Fight", WORLD_W / 2, 136);
+      }
+
       hudTick += dt;
       if (hudTick > 0.08) {
         hudTick = 0;
         setHudState({
           action: player.action,
-          frame: curIdx + 1,
-          total: totalFrames,
-          grounded: player.grounded,
-          hits: dummy.hits,
+          frame: pFrameInfo.idx + 1,
+          total: pFrameInfo.total,
+          playerHp: player.hp,
+          enemyHp: enemy.hp,
+          enemyAction: enemy.action,
+          outcome,
+          hits: enemy.hits,
         });
       }
 
@@ -629,14 +1025,14 @@ export function PixelSandbox() {
           NO SPRITES TO PLAY YET
         </h2>
         <p className="mt-2 max-w-md text-[13px] text-[var(--ink-secondary)]">
-          Generate at least one sprite sheet in Studio mode first, then switch back to Sandbox to walk, jump, attack, and guard in the pixel arena.
+          Generate at least one sprite sheet in Studio mode first, then switch back to Sandbox to battle in the pixel arena.
         </p>
       </section>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
       <section
         className={
           isFullscreen
@@ -644,21 +1040,46 @@ export function PixelSandbox() {
             : "pixel-card overflow-hidden rounded-lg"
         }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-[1.5px] border-[var(--border-ink)] bg-[var(--bg-surface)] px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="font-pixel rounded-[3px] bg-[var(--accent-primary)] px-1.5 py-0.5 text-[9px] text-white">
-              LIVE ARENA
-            </span>
-            <span className="font-mono text-[12px] font-semibold text-[var(--ink-primary)]">
-              STATE: {hudState.action.toUpperCase()}
-            </span>
-            <span className="font-mono text-[11.5px] text-[var(--ink-secondary)]">
-              · F{hudState.frame}/{hudState.total}
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[var(--border-ink)] bg-[var(--bg-surface)] px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="font-pixel rounded-[3px] bg-[#16a34a] px-1.5 py-0.5 text-[9px] text-white">
+                P1
+              </span>
+              <div className="h-2.5 w-24 overflow-hidden rounded-[2px] border border-[#18181b] bg-[#eceae2]">
+                <div
+                  className="h-full bg-[#22c55e] transition-all"
+                  style={{ width: `${Math.max(0, (hudState.playerHp / PLAYER_MAX_HP) * 100)}%` }}
+                />
+              </div>
+              <span className="font-mono text-[11.5px] font-semibold text-[#18181b]">
+                {hudState.playerHp}/{PLAYER_MAX_HP}
+              </span>
+            </div>
+
+            {enemyCharId !== "dummy" ? (
+              <div className="flex items-center gap-1.5">
+                <span className="font-pixel rounded-[3px] bg-[#dc2626] px-1.5 py-0.5 text-[9px] text-white">
+                  {enemyCharObj?.name.slice(0, 8).toUpperCase() ?? "ENEMY"}
+                </span>
+                <div className="h-2.5 w-24 overflow-hidden rounded-[2px] border border-[#18181b] bg-[#eceae2]">
+                  <div
+                    className="h-full bg-[#ef4444] transition-all"
+                    style={{ width: `${Math.max(0, (hudState.enemyHp / ENEMY_MAX_HP) * 100)}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[11.5px] font-semibold text-[#18181b]">
+                  {hudState.enemyHp}/{ENEMY_MAX_HP}
+                </span>
+              </div>
+            ) : (
+              <span className="font-mono text-[11.5px] text-[var(--ink-secondary)]">
+                Dummy hits: {hudState.hits}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-3 font-mono text-[11.5px] text-[var(--ink-secondary)]">
-            <span>Dummy hits: {hudState.hits}</span>
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11.5px] text-[var(--ink-secondary)]">
             <label className="flex items-center gap-1.5">
               <span>Size</span>
               <input
@@ -668,19 +1089,28 @@ export function PixelSandbox() {
                 step={0.05}
                 value={spriteScale}
                 onChange={(e) => setSpriteScale(Number(e.target.value))}
-                className="w-20 accent-[var(--accent-primary)]"
+                className="w-16 accent-[var(--accent-primary)]"
               />
             </label>
+            <button
+              type="button"
+              onClick={() => {
+                resetQueueRef.current = true;
+              }}
+              className="rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-1 font-sans text-[11.5px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
+            >
+              Reset (R)
+            </button>
             <button
               type="button"
               onClick={() => setIsFullscreen((prev) => !prev)}
               className={
                 isFullscreen
-                  ? "pixel-btn-primary rounded bg-[var(--ink-primary)] px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white"
-                  : "pixel-btn-secondary rounded px-2.5 py-1 font-sans text-[11.5px] font-semibold"
+                  ? "rounded border-[1.5px] border-[#18181b] bg-[#18181b] px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white"
+                  : "rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-1 font-sans text-[11.5px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
               }
             >
-              {isFullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen (F)"}
+              {isFullscreen ? "Exit (Esc)" : "Fullscreen (F)"}
             </button>
           </div>
         </div>
@@ -721,7 +1151,7 @@ export function PixelSandbox() {
             <span className="rounded border border-[var(--border-ink)] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]">
               K
             </span>
-            <span>Defense</span>
+            <span>Guard</span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -730,7 +1160,7 @@ export function PixelSandbox() {
               onClick={() => {
                 virtualActionRef.current = "jump";
               }}
-              className="pixel-btn-secondary rounded px-2.5 py-1 text-[11.5px] font-semibold"
+              className="rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
             >
               Jump
             </button>
@@ -739,7 +1169,7 @@ export function PixelSandbox() {
               onClick={() => {
                 virtualActionRef.current = "attack";
               }}
-              className="pixel-btn-primary rounded bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-semibold text-white"
+              className="rounded border-[1.5px] border-[#18181b] bg-[#2563eb] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[#1d4ed8]"
             >
               Attack
             </button>
@@ -754,7 +1184,7 @@ export function PixelSandbox() {
               onMouseLeave={() => {
                 virtualActionRef.current = null;
               }}
-              className="pixel-btn-secondary rounded px-2.5 py-1 text-[11.5px] font-semibold"
+              className="rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
             >
               Guard
             </button>
@@ -762,95 +1192,203 @@ export function PixelSandbox() {
         </div>
       </section>
 
-      <aside className="pixel-card flex flex-col gap-3.5 rounded-lg p-4">
-        <div className="flex items-center gap-2">
-          <span className="font-pixel rounded-[3px] bg-[var(--ink-primary)] px-1.5 py-0.5 text-[9px] text-white">
-            RIG
-          </span>
-          <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
-            Animation bindings
-          </h2>
+      <aside className="pixel-card flex flex-col gap-3 rounded-lg p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-pixel rounded-[3px] bg-[var(--ink-primary)] px-1.5 py-0.5 text-[9px] text-white">
+              RIG
+            </span>
+            <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+              Combat Bindings
+            </h2>
+          </div>
+          <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 text-[11.5px]">
+            <button
+              type="button"
+              onClick={() => setRigTab("player")}
+              className={`rounded-[4px] px-2 py-0.5 font-semibold ${
+                rigTab === "player"
+                  ? "border border-[#18181b] bg-white text-[#18181b]"
+                  : "text-[var(--ink-secondary)]"
+              }`}
+            >
+              Player
+            </button>
+            <button
+              type="button"
+              onClick={() => setRigTab("enemy")}
+              className={`rounded-[4px] px-2 py-0.5 font-semibold ${
+                rigTab === "enemy"
+                  ? "border border-[#18181b] bg-white text-[#18181b]"
+                  : "text-[var(--ink-secondary)]"
+              }`}
+            >
+              Enemy
+            </button>
+          </div>
         </div>
 
-        {state.characters.length > 0 ? (
-          <div>
-            <label
-              htmlFor="sandbox-char"
-              className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]"
-            >
-              Character filter
-            </label>
-            <select
-              id="sandbox-char"
-              value={selectedCharId}
-              onChange={(e) => {
-                setSelectedCharId(e.target.value);
-                setSlotOverrides({});
-              }}
-              className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
-            >
-              <option value="all">All generated sprites ({state.history.length})</option>
-              {state.characters.map((c) => (
-                <option key={c.character_id} value={c.character_id}>
-                  {c.name} ({c.animation_count} anims)
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-
-        <div className="flex flex-col gap-2.5">
-          {SLOTS.map((slot) => (
-            <div key={slot.id}>
-              <div className="mb-1 flex items-center justify-between">
+        {rigTab === "player" ? (
+          <>
+            {state.characters.length > 0 ? (
+              <div>
                 <label
-                  htmlFor={`slot-${slot.id}`}
-                  className="text-[12px] font-semibold text-[var(--ink-primary)]"
+                  htmlFor="sandbox-char"
+                  className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]"
                 >
-                  {slot.label}
+                  Player character
                 </label>
-                <span className="font-mono text-[10.5px] text-[var(--ink-secondary)]">
-                  {slot.keyHint}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
                 <select
-                  id={`slot-${slot.id}`}
-                  value={activeSlots[slot.id]}
-                  onChange={(e) =>
-                    setSlotOverrides((prev) => ({ ...prev, [slot.id]: e.target.value }))
-                  }
-                  className="min-w-0 flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
+                  id="sandbox-char"
+                  value={selectedCharId}
+                  onChange={(e) => {
+                    setSelectedCharId(e.target.value);
+                    setSlotOverrides({});
+                  }}
+                  className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
                 >
-                  {pool.map((item) => (
-                    <option key={item.job_id} value={item.job_id}>
-                      {item.character_name ? `${item.character_name} · ` : ""}
-                      {item.label} ({item.frame_count}F · {item.facing})
+                  <option value="all">All generated sprites ({state.history.length})</option>
+                  {state.characters.map((c) => (
+                    <option key={c.character_id} value={c.character_id}>
+                      {c.name} ({c.animation_count} anims)
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  title="Invert horizontal facing for this slot"
-                  onClick={() =>
-                    setSlotFlipped((prev) => ({ ...prev, [slot.id]: !prev[slot.id] }))
-                  }
-                  className={`shrink-0 rounded-md border px-2 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
-                    slotFlipped[slot.id]
-                      ? "border-[var(--border-ink)] bg-[var(--ink-primary)] text-white"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  ⇄
-                </button>
               </div>
-            </div>
-          ))}
-        </div>
+            ) : null}
 
-        <p className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
-          Walk up to the training dummy on the right and press <strong className="text-[var(--ink-primary)]">J</strong> to test hit frames, or jump onto the pixel platforms with <strong className="text-[var(--ink-primary)]">Space</strong>.
-        </p>
+            <div className="flex flex-col gap-2">
+              {PLAYER_SLOTS.map((slot) => (
+                <div key={slot.id}>
+                  <div className="mb-0.5 flex items-center justify-between">
+                    <label
+                      htmlFor={`slot-${slot.id}`}
+                      className="text-[11.5px] font-semibold text-[var(--ink-primary)]"
+                    >
+                      {slot.label}
+                    </label>
+                    <span className="font-mono text-[10px] text-[var(--ink-secondary)]">
+                      {slot.keyHint}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      id={`slot-${slot.id}`}
+                      value={activeSlots[slot.id]}
+                      onChange={(e) =>
+                        setSlotOverrides((prev) => ({ ...prev, [slot.id]: e.target.value }))
+                      }
+                      className="min-w-0 flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[11.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
+                    >
+                      {pool.map((item) => (
+                        <option key={item.job_id} value={item.job_id}>
+                          {item.character_name ? `${item.character_name} · ` : ""}
+                          {item.label} ({item.frame_count}F · {item.facing})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      title="Invert horizontal facing for this slot"
+                      onClick={() =>
+                        setSlotFlipped((prev) => ({ ...prev, [slot.id]: !prev[slot.id] }))
+                      }
+                      className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                        slotFlipped[slot.id]
+                          ? "border-[var(--border-ink)] bg-[var(--ink-primary)] text-white"
+                          : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]"
+                      }`}
+                    >
+                      ⇄
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <label
+                htmlFor="sandbox-enemy"
+                className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]"
+              >
+                Enemy / Boss character
+              </label>
+              <select
+                id="sandbox-enemy"
+                value={enemyCharId}
+                onChange={(e) => {
+                  setEnemyCharId(e.target.value);
+                  setEnemyOverrides({});
+                }}
+                className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
+              >
+                <option value="dummy">Training Dummy (Passive)</option>
+                {state.characters.map((c) => (
+                  <option key={c.character_id} value={c.character_id}>
+                    {c.name} ({c.animation_count} anims)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {enemyCharId !== "dummy" ? (
+              <div className="flex flex-col gap-2">
+                {ENEMY_SLOTS.map((slot) => (
+                  <div key={slot.id}>
+                    <label
+                      htmlFor={`enemy-slot-${slot.id}`}
+                      className="mb-0.5 block text-[11.5px] font-semibold text-[var(--ink-primary)]"
+                    >
+                      {slot.label}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        id={`enemy-slot-${slot.id}`}
+                        value={activeEnemySlots[slot.id]}
+                        onChange={(e) =>
+                          setEnemyOverrides((prev) => ({
+                            ...prev,
+                            [slot.id]: e.target.value,
+                          }))
+                        }
+                        className="min-w-0 flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[11.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
+                      >
+                        {enemyPool.map((item) => (
+                          <option key={item.job_id} value={item.job_id}>
+                            {item.label} ({item.frame_count}F · {item.facing})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        title="Invert enemy horizontal facing"
+                        onClick={() =>
+                          setEnemyFlipped((prev) => ({
+                            ...prev,
+                            [slot.id]: !prev[slot.id],
+                          }))
+                        }
+                        className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                          enemyFlipped[slot.id]
+                            ? "border-[var(--border-ink)] bg-[var(--ink-primary)] text-white"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]"
+                        }`}
+                      >
+                        ⇄
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-[11.5px] text-[var(--ink-secondary)]">
+                Select a saved enemy character (like Mossy Rune Rock Golem) above to enable Enemy AI walking, attacking, hurt, and defeat!
+              </p>
+            )}
+          </>
+        )}
       </aside>
     </div>
   );

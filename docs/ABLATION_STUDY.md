@@ -25,7 +25,8 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E13** | **Uncut VFX Ownership** | Rigid vertical crop vs **Row-Level Connected-Component Ownership + 65–70% Scale Headroom** | **100% utuh** | **Tajam & bersih** | **Efek slash/trail 100% utuh (tidak terpotong) & 0% bleed** | **\$0.000 overhead** | **Aktif** |
 | **E14** | **Character Library & Package** | Upload ulang tiap animasi vs **Persistent Character Library (`characters` SQLite) + 1-Click ZIP Package** | Konsisten 1 referensi | Identik | Multi-animasi terstruktur per karakter | **\$0.000 overhead** | **Aktif** |
 | **E15** | **Extra-Character Row Guard** | Fixed `cols` bucket vs **Body-Cluster-First Detection (`area >= 30%`, `height >= 68%`) + Even Sampling** | **1 karakter / frame** | **Tajam & bersih** | **Mencegah 2 karakter gabung di 1 frame + VFX utuh** | **\$0.000 overhead** | **Aktif** |
-| **E16** | **In-App Playable Verification** | Preview GIF statis saja vs **2D Pixel Sandbox Arena (Canvas 60fps: Walk/Jump/Attack/Defense + Dummy)** | Verifikasi real-time | `imageSmoothingEnabled=false` | Uji transisi state & *foot-grounding* nyata | **\$0.000** | **Aktif** |
+| **E16** | **In-App Playable Verification** | Preview GIF statis saja vs **2D Pixel Sandbox Arena (Canvas 60fps: Walk/Jump/Attack/Defense + Dummy)** | Verifikasi real-time | `imageSmoothingEnabled=false` | Uji transisi state & *foot-grounding* nyata | **\$0.000** | Ditingkatkan di E17 |
+| **E17** | **Player vs Enemy AI Combat** | Training dummy pasif vs **Enemy AI Chasing & Attacking + HP Numerik + Hurt/Victory/Defeat** | Verifikasi multi-karakter | `imageSmoothingEnabled=false` | Uji penuh 8 state Player & 5 state Boss/Golem | **\$0.000** | **Aktif** |
 
 ---
 
@@ -138,3 +139,9 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 ### E16 — Verifikasi Playable: 2D Pixel Sandbox Arena di dalam Studio
 - **Tujuan**: Membuktikan secara langsung bahwa sprite sheet yang dihasilkan benar-benar siap pakai dan mulus saat dimainkan di mesin game 2D (*foot-grounding*, transisi state `idle → walk → jump → attack → defense`, dan auto-mirroring arah kiri/kanan).
 - **Implementasi**: Komponen `PixelSandbox.tsx` menggunakan HTML5 Canvas 2D murni (`60fps`, `imageSmoothingEnabled = false`) dengan dunia pixel parallax, 2 platform lompat, *training dummy* interaktif (efek hit-flash, partikel piksel, dan floating damage), kontrol keyboard (`A/D`, `Space`, `J`, `K`) + tombol virtual, serta auto-mapping 5 slot animasi per karakter tersimpan.
+
+### E17 — Dual-Actor Combat System: Player vs Enemy Boss AI (HP Numerik, Hurt, Victory, Defeat)
+- **Peningkatan**: Mengubah arena sandbox menjadi arena pertarungan nyata antara karakter **Player** melawan karakter **Enemy / Boss** (mis. *Mossy Rune Rock Golem*):
+  1. **Enemy AI State Machine**: Enemy otomatis melacak posisi Player, berjalan mendekat (`walk`), membalik arah otomatis, dan melancarkan serangan (`attack`) saat masuk jangkauan (`96px`) dengan cooldown yang adil.
+  2. **Numeric Health & Block Mitigation**: Player (`100/100 HP`) dan Enemy (`150/150 HP`) masing-masing memiliki bar HP mengambang + HUD numerik di atas arena. Menahan `K` (*Defense*) saat Enemy menyerang mengurangi damage dari `-18` menjadi `-3 BLOCKED`.
+  3. **Full Combat Lifecycle**: Mendukung 8 slot animasi Player (`Idle`, `Walk`, `Jump`, `Attack`, `Defense`, `Hurt`, `Victory`, `Defeat`) dan 5 slot Enemy (`Idle`, `Walk`, `Attack`, `Hurt`, `Defeat`) dengan banner arcade `VICTORY!` / `DEFEAT!` dan reset instan (`R`).
