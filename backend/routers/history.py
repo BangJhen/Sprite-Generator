@@ -4,14 +4,19 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from ..schemas.sprite import DeleteHistoryResponse, GenerateResponse, HistoryListResponse
+from ..schemas.sprite import (
+    DeleteHistoryResponse,
+    GenerateResponse,
+    HistoryListResponse,
+    UpdateFpsRequest,
+)
 from ..services.history_service import (
     get_history_item,
     get_history_items,
     get_history_total_cost,
     remove_history_item,
 )
-from ..services.sprite_service import mirror_sprite_job
+from ..services.sprite_service import mirror_sprite_job, retime_sprite_job
 
 
 router = APIRouter(prefix="/api/history", tags=["history"])
@@ -37,6 +42,16 @@ def get_history_endpoint(job_id: str) -> GenerateResponse:
 def mirror_history_endpoint(job_id: str) -> GenerateResponse:
     try:
         return mirror_sprite_job(job_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.patch("/{job_id}/fps", response_model=GenerateResponse)
+def update_history_fps_endpoint(job_id: str, payload: UpdateFpsRequest) -> GenerateResponse:
+    if not 2 <= payload.fps <= 24:
+        raise HTTPException(status_code=400, detail="FPS must be between 2 and 24.")
+    try:
+        return retime_sprite_job(job_id, payload.fps)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from sprite_generator.sheet_generator import generate_and_slice_sprite_sheet
 
 from ..core.config import FRAME_GRID_MAP, get_model_cost
-from ..db.sqlite import find_history_by_cache_key, get_history, insert_history
+from ..db.sqlite import find_history_by_cache_key, get_history, insert_history, update_history_fps
 from ..schemas.sprite import BodyType, FacingDirection, GenerateResponse
 from .storage import (
     build_asset_urls,
@@ -266,3 +266,52 @@ def mirror_sprite_job(source_job_id: str) -> GenerateResponse:
     )
     insert_history(response.model_dump())
     return response
+
+
+def retime_sprite_job(job_id: str, fps: int) -> GenerateResponse:
+    """Update FPS on an existing job locally ($0.00): rebuilds preview.gif, spritesheet.json, and DB."""
+    if not 2 <= fps <= 24:
+        raise ValueError("FPS must be between 2 and 24.")
+    src = get_history(job_id)
+    if src is None:
+        raise FileNotFoundError(f"History job not found: {job_id}")
+
+    job_dir = ensure_output_root() / job_id
+    frame_paths = sorted(job_dir.glob("frame_*.png"))
+    if not frame_paths:
+        raise FileNotFoundError(f"No frame PNGs found for job {job_id}")
+
+    duration_ms = round(1000 / max(1, fps))
+
+    # Rebuild preview.gif with new duration
+    previews: list[Image.Image] = []
+    for fp in frame_paths:
+        with Image.open(fp) as im:
+            rgba = im.convert("RGBA")
+            bg = Image.new("RGB", rgba.size, "#f1f3f5")
+            bg.paste(rgba, mask=rgba.getchannel("A"))
+            previews.append(
+                bg.resize((266, round(266 * rgba.height / max(1, rgba.width))), Image.Resampling.NEAREST)
+            )
+    previews[0].save(
+        job_dir / "preview.gif",
+        save_all=True,
+        append_images=previews[1:],
+        duration=duration_ms,
+        loop=0,
+    )
+
+    # Update spritesheet.json duration & fps
+    json_path = job_dir / "spritesheet.json"
+    if json_path.exists():
+        atlas = json.loads(json_path.read_text(encoding="utf-8"))
+        for frame_meta in atlas.get("frames", {}).values():
+            if isinstance(frame_meta, dict):
+                frame_meta["duration"] = duration_ms
+        if isinstance(atlas.get("meta"), dict):
+            atlas["meta"]["fps"] = fps
+        json_path.write_text(json.dumps(atlas, indent=2) + "\n", encoding="utf-8")
+
+    update_history_fps(job_id, fps)
+    updated = get_history(job_id)
+    return GenerateResponse(**(updated if updated is not None else {**src, "fps": fps}))

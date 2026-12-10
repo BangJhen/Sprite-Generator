@@ -96,3 +96,7 @@ class HistoryListResponse(BaseModel):
 class DeleteHistoryResponse(BaseModel):
     deleted: bool
     job_id: str
+
+
+class UpdateFpsRequest(BaseModel):
+    fps: int

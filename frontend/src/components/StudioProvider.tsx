@@ -19,6 +19,7 @@ import {
   fetchStudioBootstrap,
   mirrorHistoryRecord,
   requestSpriteGeneration,
+  updateHistoryFps,
   type AnimationPreset,
   type BodyType,
   type CharacterRecord,
@@ -78,6 +79,7 @@ interface StudioActions {
     nextLabel: string;
   };
   mirrorCurrent: () => Promise<void>;
+  retimeCurrentFps: (nextFps: number) => Promise<void>;
   selectHistoryItem: (item: GenerateResult) => void;
   deleteHistoryItem: (jobId: string) => Promise<void>;
   clearError: () => void;
@@ -473,6 +475,28 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [result, isMirroring, isGenerating]);
 
+  const retimeCurrentFps = useCallback(
+    async (nextFps: number) => {
+      if (!result) return;
+      // Update UI immediately for instant live preview, then persist GIF/JSON/DB ($0.00)
+      setFps(nextFps);
+      setResult((prev) => (prev ? { ...prev, fps: nextFps } : prev));
+      setHistory((prev) =>
+        prev.map((h) => (h.job_id === result.job_id ? { ...h, fps: nextFps } : h))
+      );
+      try {
+        const updated = await updateHistoryFps(result.job_id, nextFps);
+        setResult(updated);
+        setHistory((prev) =>
+          prev.map((h) => (h.job_id === updated.job_id ? updated : h))
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to update playback FPS.");
+      }
+    },
+    [result]
+  );
+
   const selectHistoryItem = useCallback((item: GenerateResult) => {
     setError(null);
     setResult(item);
@@ -556,6 +580,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         generateBatch,
         resolveDuplicateLabel,
         mirrorCurrent,
+        retimeCurrentFps,
         selectHistoryItem,
         deleteHistoryItem,
         clearError,
@@ -600,6 +625,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       generateBatch,
       resolveDuplicateLabel,
       mirrorCurrent,
+      retimeCurrentFps,
       selectHistoryItem,
       deleteHistoryItem,
       clearError,

@@ -101,6 +101,19 @@ class BackendApiTests(unittest.TestCase):
                 self.assertEqual(m_body["source"], "mirror")
                 self.assertEqual(m_body["frame_count"], 8)
 
+                # Local zero-cost FPS retime should update DB, spritesheet.json, and preview.gif without calling API
+                (tmp_dir / job_id / "spritesheet.json").write_text(
+                    json.dumps({"frames": {"f0": {"duration": 100}}, "meta": {"fps": 10}}),
+                    encoding="utf-8",
+                )
+                retimed = self.client.patch(f"/api/history/{job_id}/fps", json={"fps": 16})
+                self.assertEqual(retimed.status_code, 200)
+                self.assertEqual(retimed.json()["fps"], 16)
+                self.assertEqual(mock_gen.call_count, 1)
+                updated_atlas = json.loads((tmp_dir / job_id / "spritesheet.json").read_text(encoding="utf-8"))
+                self.assertEqual(updated_atlas["meta"]["fps"], 16)
+                self.assertEqual(updated_atlas["frames"]["f0"]["duration"], 62)
+
                 listed = self.client.get("/api/history")
                 self.assertEqual(listed.status_code, 200)
                 items = listed.json()["items"]

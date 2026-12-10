@@ -250,6 +250,18 @@ export async function mirrorHistoryRecord(jobId: string): Promise<GenerateResult
   return (await res.json()) as GenerateResult;
 }
 
+export async function updateHistoryFps(jobId: string, fps: number): Promise<GenerateResult> {
+  const res = await fetch(`${API_BASE}/api/history/${encodeURIComponent(jobId)}/fps`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fps }),
+  });
+  if (!res.ok) {
+    throw new Error(`Update FPS failed (${res.status})`);
+  }
+  return (await res.json()) as GenerateResult;
+}
+
 export async function deleteHistoryRecord(jobId: string): Promise<boolean> {
   const res = await fetch(`${API_BASE}/api/history/${encodeURIComponent(jobId)}`, {
     method: "DELETE",

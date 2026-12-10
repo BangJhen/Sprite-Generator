@@ -281,8 +281,22 @@ export function SpriteStage() {
           />
 
           <span className="font-mono text-[12px] text-[var(--ink-secondary)]">
-            Frame {safeIdx + 1} / {result.frame_count}
+            F{safeIdx + 1}/{result.frame_count}
           </span>
+
+          <label className="flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--ink-secondary)]">
+            <span>{result.fps}fps</span>
+            <input
+              type="range"
+              min={4}
+              max={20}
+              step={1}
+              value={result.fps}
+              onChange={(e) => void actions.retimeCurrentFps(Number(e.target.value))}
+              aria-label="Adjust playback FPS for this sprite sheet"
+              className="w-20 accent-[var(--accent-primary)]"
+            />
+          </label>
 
           <div className="inline-flex rounded-md bg-[var(--bg-subtle)] p-0.5">
             {([1, 2, 3] as const).map((z) => (
@@ -472,6 +486,20 @@ export function SpriteStage() {
               <span className="font-mono text-[12px] text-[var(--ink-secondary)]">
                 Frame {safeIdx + 1} / {result.frame_count}
               </span>
+
+              <label className="flex items-center gap-1.5 font-mono text-[12px] text-[var(--ink-secondary)]">
+                <span>{result.fps}fps</span>
+                <input
+                  type="range"
+                  min={4}
+                  max={20}
+                  step={1}
+                  value={result.fps}
+                  onChange={(e) => void actions.retimeCurrentFps(Number(e.target.value))}
+                  aria-label="Adjust fullscreen playback FPS"
+                  className="w-24 accent-[var(--accent-primary)]"
+                />
+              </label>
 
               <div className="inline-flex rounded-md bg-[var(--bg-subtle)] p-0.5">
                 {([1, 2, 3] as const).map((z) => (

@@ -260,3 +260,14 @@ def delete_history(job_id: str, db_path: Path | None = None) -> bool:
         )
         conn.commit()
         return cur.rowcount > 0
+
+
+def update_history_fps(job_id: str, fps: int, db_path: Path | None = None) -> bool:
+    with _connect(db_path) as conn:
+        _ensure_schema(conn)
+        cur = conn.execute(
+            "UPDATE generation_history SET fps = ? WHERE job_id = ?",
+            (fps, job_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
