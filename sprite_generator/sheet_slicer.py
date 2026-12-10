@@ -15,10 +15,27 @@ from .extraction import extract_character
 from .pixel_grid import to_native_grid
 
 
+def _detect_sheet_bg(rgb: np.ndarray) -> np.ndarray:
+    """Estimate true background RGB from an inset border strip so 1-4px outer black frames are ignored."""
+    h, w, _ = rgb.shape
+    iy = min(6, max(1, h // 12))
+    ix = min(6, max(1, w // 12))
+    samples = np.concatenate(
+        [
+            rgb[iy, :],
+            rgb[h - 1 - iy, :],
+            rgb[:, ix],
+            rgb[:, w - 1 - ix],
+        ],
+        axis=0,
+    )
+    return np.median(samples, axis=0).astype(np.int16)
+
+
 def _find_gutters(sheet_rgba: Image.Image, count: int, axis: int, tol: int = 28) -> list[int]:
     """Find cleanest background-only split lines near uniform grid boundaries."""
     rgb = np.array(sheet_rgba.convert("RGB"), dtype=np.int16)
-    bg = rgb[0, 0]
+    bg = _detect_sheet_bg(rgb)
     fg = np.abs(rgb - bg).sum(axis=2) > tol * 2
     # Sum foreground pixels along the orthogonal axis
     density = fg.sum(axis=0 if axis == 1 else 1)
@@ -98,6 +115,35 @@ def _remove_border_bleed(cell_cutout: Image.Image, max_area_ratio: float = 0.30)
     return Image.fromarray(cleaned, mode="RGBA")
 
 
+def _strip_grid_lines(sheet_rgba: Image.Image, tol: int = 28) -> Image.Image:
+    """Erase full-span AI-drawn grid lines (horizontal/vertical) by replacing them with bg color."""
+    arr = np.array(sheet_rgba.convert("RGBA"))
+    rgb = arr[:, :, :3].astype(np.int16)
+    bg = _detect_sheet_bg(rgb)
+    non_bg = np.abs(rgb - bg).sum(axis=2) > tol * 2
+    h, w = non_bg.shape
+
+    # Any row or column where >= 92% of pixels are non-background is an unwanted grid border line
+    bad_rows = non_bg.sum(axis=1) >= w * 0.92
+    bad_cols = non_bg.sum(axis=0) >= h * 0.92
+    if not (bad_rows.any() or bad_cols.any()):
+        return sheet_rgba
+
+    cleaned = arr.copy()
+    bg_rgba = np.array([int(bg[0]), int(bg[1]), int(bg[2]), 255], dtype=np.uint8)
+    # Dilate by 1px to remove anti-aliased fringe around the drawn grid line
+    rows_dilated = bad_rows.copy()
+    rows_dilated[1:] |= bad_rows[:-1]
+    rows_dilated[:-1] |= bad_rows[1:]
+    cols_dilated = bad_cols.copy()
+    cols_dilated[1:] |= bad_cols[:-1]
+    cols_dilated[:-1] |= bad_cols[1:]
+
+    cleaned[rows_dilated, :] = bg_rgba
+    cleaned[:, cols_dilated] = bg_rgba
+    return Image.fromarray(cleaned, mode="RGBA")
+
+
 def _extract_row_frames_uncut(
     row_band: Image.Image,
     cols: int,
@@ -109,7 +155,18 @@ def _extract_row_frames_uncut(
         row_res = extract_character(row_band, method="auto", tolerance=bg_tolerance)
         row_arr = np.array(row_res.cutout.convert("RGBA"))
     except Exception:
-        return [Image.new("RGBA", (16, 16), (0, 0, 0, 0)) for _ in range(cols)]
+        # Per-cell inset fallback when row-band border still fails uniformity
+        fallback: list[Image.Image] = []
+        for c in range(cols):
+            x0 = min(row_band.width - 1, x_splits[c] + 4)
+            x1 = max(x0 + 2, x_splits[c + 1] - 4)
+            cell = row_band.crop((x0, 4, x1, max(6, row_band.height - 4)))
+            try:
+                res = extract_character(cell, method="auto", tolerance=bg_tolerance)
+                fallback.append(res.cropped)
+            except Exception:
+                fallback.append(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
+        return fallback
 
     alpha = row_arr[:, :, 3] > 16
     h, w = alpha.shape
@@ -275,7 +332,7 @@ def slice_sprite_sheet(
         raise ValueError("cols and rows must be >= 1")
 
     with Image.open(sheet_path) as raw_sheet:
-        sheet_rgba = raw_sheet.convert("RGBA")
+        sheet_rgba = _strip_grid_lines(raw_sheet.convert("RGBA"), tol=bg_tolerance)
 
     y_splits = _find_gutters(sheet_rgba, rows, axis=0, tol=bg_tolerance)
     extracted: list[Image.Image] = []

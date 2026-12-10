@@ -13,6 +13,30 @@ from sprite_generator.sheet_slicer import _extract_row_frames_uncut, _remove_bor
 
 
 class SheetSlicerTests(unittest.TestCase):
+    def test_sheet_with_black_outer_border_and_grid_lines_extracts_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_path = Path(tmp) / "grid_sheet.png"
+            sheet = Image.new("RGB", (400, 200), (255, 255, 255))
+            d = ImageDraw.Draw(sheet)
+            # Outer black border (so pixel (0,0) is black!) and interior grid lines
+            d.rectangle((0, 0, 399, 199), outline=(0, 0, 0), width=2)
+            for gx in (100, 200, 300):
+                d.line((gx, 0, gx, 199), fill=(0, 0, 0), width=2)
+            d.line((0, 100, 399, 100), fill=(0, 0, 0), width=2)
+            # Draw 8 characters inside cells
+            for idx in range(8):
+                cx = (idx % 4) * 100 + 50
+                cy = (idx // 4) * 100 + 82
+                d.rectangle((cx - 12, cy - 42, cx + 12, cy), fill=(30, 90, 200))
+            sheet.save(raw_path)
+
+            out_dir = Path(tmp) / "out"
+            res = slice_sprite_sheet(raw_path, out_dir, cols=4, rows=2, label="dash", fps=12)
+            self.assertEqual(res["frame_count"], 8)
+            for i in range(8):
+                with Image.open(out_dir / f"frame_{i:02}.png") as fr:
+                    self.assertIsNotNone(fr.getbbox(), f"frame_{i:02} should not be empty")
+
     def test_fused_wide_characters_touching_across_gutters_split_cleanly(self) -> None:
         # 4 wide golems in a 400x100 row whose hands touch by 2px across x=100, 200, 300
         row = Image.new("RGB", (400, 100), (255, 255, 255))

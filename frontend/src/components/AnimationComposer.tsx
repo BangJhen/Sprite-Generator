@@ -28,6 +28,33 @@ const FRAME_OPTIONS: { value: FrameCountOption; label: string; grid: string }[] 
   { value: 16, label: "16F", grid: "4×4" },
 ];
 
+function scalePromptToFrames(prompt: string, targetFrames: FrameCountOption): string {
+  const base8 = prompt
+    .replace(/\b(12|16)-frame\b/gi, "8-frame")
+    .replace(/\b(12|16) frames\b/gi, "8 frames");
+  if (targetFrames === 8) return base8;
+
+  const mapNum = (n: number) => {
+    if (n <= 1) return 1;
+    if (n >= 8) return targetFrames;
+    return Math.max(1, Math.min(targetFrames, Math.round(((n - 1) * (targetFrames - 1)) / 7) + 1));
+  };
+
+  return base8
+    .replace(/\b8-frame\b/gi, `${targetFrames}-frame`)
+    .replace(/\b8 frames\b/gi, `${targetFrames} frames`)
+    .replace(/\bFrame\s+(\d+)(?:\s*[-–]\s*(\d+))?/gi, (full, aStr, bStr) => {
+      const a = Number(aStr);
+      if (a > 8) return full;
+      const ma = mapNum(a);
+      if (bStr) {
+        const mb = mapNum(Number(bStr));
+        return `Frame ${ma}-${Math.max(ma, mb)}`;
+      }
+      return `Frame ${ma}`;
+    });
+}
+
 export function AnimationComposer() {
   const { state, actions, meta } = useStudio();
   const [category, setCategory] = useState<PresetCategory>("general");
@@ -182,7 +209,13 @@ export function AnimationComposer() {
               <button
                 key={preset.id}
                 type="button"
-                onClick={() => actions.applyPreset(preset)}
+                onClick={() => {
+                  actions.applyPreset(
+                    state.frameCount === 8
+                      ? preset
+                      : { ...preset, prompt: scalePromptToFrames(preset.prompt, state.frameCount) }
+                  );
+                }}
                 className={`rounded-[4px] border px-2.5 py-1 text-[12px] font-medium transition-colors ${
                   isSelected
                     ? "border-[var(--border-ink)] bg-[var(--ink-primary)] text-white shadow-[1px_1px_0px_#2563eb]"
@@ -252,7 +285,18 @@ export function AnimationComposer() {
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => actions.setFrameCount(opt.value)}
+                onClick={() => {
+                  actions.setFrameCount(opt.value);
+                  const activePreset = meta.presets.find((p) => p.id === state.activePresetId);
+                  if (activePreset) {
+                    actions.applyPreset({
+                      ...activePreset,
+                      prompt: scalePromptToFrames(activePreset.prompt, opt.value),
+                    });
+                  } else if (state.prompt.trim()) {
+                    actions.setPrompt(scalePromptToFrames(state.prompt, opt.value));
+                  }
+                }}
                 className={`rounded-[4px] py-1.5 font-mono text-[12px] font-medium transition-colors ${
                   active
                     ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"

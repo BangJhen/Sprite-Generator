@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -26,6 +27,37 @@ def load_dotenv(env_path: Path | None = None) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+def _adapt_action_for_frame_count(action: str, total: int) -> str:
+    """Scale 8-frame preset references (e.g. '8-frame', 'Frame 7-8') to the target frame count."""
+    if total == 8:
+        return action
+    scale = total / 8.0
+    text = re.sub(r"\b8-frame\b", f"{total}-frame", action, flags=re.IGNORECASE)
+    text = re.sub(r"\b8 frames\b", f"{total} frames", text, flags=re.IGNORECASE)
+
+    def _map_num(n: int) -> int:
+        if n <= 1:
+            return 1
+        if n >= 8:
+            return total
+        return max(1, min(total, round((n - 1) * (total - 1) / 7) + 1))
+
+    def _repl(match: re.Match[str]) -> str:
+        a = int(match.group(1))
+        b_raw = match.group(2)
+        if a > 8:
+            return match.group(0)
+        ma = _map_num(a)
+        if b_raw is not None:
+            b = int(b_raw)
+            mb = _map_num(b)
+            return f"Frame {ma}-{max(ma, mb)}"
+        return f"Frame {ma}"
+
+    _ = scale
+    return re.sub(r"\bFrame\s+(\d+)(?:\s*[-–]\s*(\d+))?", _repl, text, flags=re.IGNORECASE)
+
+
 def build_sprite_sheet_prompt(
     action: str,
     *,
@@ -37,6 +69,7 @@ def build_sprite_sheet_prompt(
 ) -> str:
     """Build a structured grid sprite-sheet prompt from a short user action description."""
     total = cols * rows
+    adapted_action = _adapt_action_for_frame_count(action, total)
     style = "16-bit crisp pixel art" if pixel_art else "clean 2D game illustration"
     if body_type == "non_humanoid":
         anatomy_rule = (
@@ -53,16 +86,24 @@ def build_sprite_sheet_prompt(
             "from the reference image; NEVER add missing limbs or human parts (legs, feet, arms, "
             "neck, hair) if the reference does not have them."
         )
+    completeness_rule = (
+        f"CRITICAL GRID COMPLETENESS: All {total} cells (Frame 1 through Frame {total}) MUST contain "
+        f"the full character smoothly interpolated across the entire {cols}x{rows} grid — NEVER leave "
+        f"any trailing or middle cell blank or empty."
+        if total > 8
+        else ""
+    )
     return (
         f"Using this exact character design, palette, and proportions, generate a "
         f"{cols}-column by {rows}-row ({total} frames total) {style} sprite sheet "
-        f"showing the character performing: {action}, facing {facing}. "
+        f"showing the character performing: {adapted_action}, facing {facing}. "
         f"{anatomy_rule} "
+        f"{completeness_rule} "
         f"Layout rules: {cols} columns x {rows} rows of evenly spaced frames reading left-to-right, "
         f"top-to-bottom; pure solid white background (#FFFFFF); scale the character to ~65-70% of each "
         f"cell height so wide weapons, full slash arcs, and motion trails render 100% complete and unclipped "
         f"inside their own cell with generous empty white margin between adjacent frames; no grid lines, "
-        f"no borders, no numbers, no text labels, no ground shadow."
+        f"no box borders, no numbers, no text labels, no ground shadow."
     )
 
 

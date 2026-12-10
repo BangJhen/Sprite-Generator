@@ -29,6 +29,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E17** | **Player vs Enemy AI Combat** | Training dummy pasif vs **Enemy AI Chasing & Attacking + HP Numerik + Hurt/Victory/Defeat** | Verifikasi multi-karakter | `imageSmoothingEnabled=false` | Uji penuh 8 state Player & 5 state Boss/Golem | **\$0.000** | **Aktif** |
 | **E18** | **Fused-Row Seam Pre-Split** | Connected component mentah vs **Pre-split 1px seam di `x_splits` untuk rantai komponen `> 1.35× cell_w`** | **1 karakter / frame** | **Utuh & simetris** | **0 frame kosong & 0 frame gabung saat tangan karakter lebar bersenggolan** | **\$0.000 overhead** | **Aktif** |
 | **E19** | **Multi-Enemy & Wave Arena** | 1v1 tunggal vs **Multi-Enemy (1–3 musuh) + Spacing Separation + Cleave Hit + Wave Progression** | Konsisten multi-aktor | `imageSmoothingEnabled=false` | Uji kerumunan musuh, knockback area, dan *Next Wave* | **\$0.000** | **Aktif** |
+| **E20** | **Grid-Line Strip & 12F/16F Prompt Scaling** | Corner `(0,0)` bg + hardcoded `8-frame` vs **Median BG + Grid Strip + Dynamic `12F`/`16F` Prompt Scaling** | **0 frame hilang** | **Bersih dari garis grid** | **Seluruh 12/16 sel terisi penuh & terpotong mulus** | **\$0.000** | **Aktif** |
 
 ---
 
@@ -155,3 +156,12 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 
 ### E19 — Multi-Enemy & Wave Combat Arena di Sandbox
 - **Peningkatan**: Menambahkan dukungan **1 hingga 3 musuh sekaligus** di arena (`enemies[]`) dengan *horizontal spacing separation* agar musuh tidak saling menumpuk, *cleave attack* Player (bisa mengenai beberapa musuh di depan sekaligus), serta sistem **Wave & Kills** (`W1 · 0 KO`, tombol **`Next Wave →`** setelah menang dengan bonus +35 HP Player dan musuh tambahan).
+
+### E20 — Ablasi Garis Grid AI & Dynamic Prompt Scaling (`8F` / `12F` / `16F`)
+- **Observasi Kegagalan (`8066a1f580`, Dash 12F)**:
+  1. Model AI menggambar **border hitam di tepi kanvas `(0, 0)`** dan garis grid hitam pemisah sel; `_find_gutters()` yang membaca `rgb[0, 0]` keliru menganggap background-nya hitam sehingga semua 12 frame hasil slicing menjadi kosong.
+  2. Prompt preset masih hardcoded `8-frame` (`Frame 1..8`), sehingga saat memilih `12F (4×3)`, AI hanya menggambar 10 frame dan mengosongkan Frame 11–12.
+- **Intervensi**:
+  1. **Median Background Detection (`_detect_sheet_bg`) & Grid-Line Stripping (`_strip_grid_lines`)**: menggunakan median piksel subsampled sebagai background sejati dan otomatis menghapus garis grid lurus yang membentang `>= 78%` lebar/tinggi kanvas, plus fallback per-sel inset `4px`.
+  2. **Dynamic Prompt Frame Scaling**: baik backend (`_adapt_action_for_frame_count` + `CRITICAL GRID COMPLETENESS` di `sheet_generator.py`) maupun UI (`scalePromptToFrames` di `AnimationComposer.tsx`) otomatis menskalakan teks `8-frame` dan `Frame 1..8` menjadi `12-frame` (`Frame 1..12`) atau `16-frame` (`Frame 1..16`).
+- **Hasil**: Re-slice pada `8066a1f580` langsung memulihkan `frame_00..09` (`106–257 px`), dan generasi `12F`/`16F` baru menerima instruksi frame lengkap 1–12 / 1–16.
