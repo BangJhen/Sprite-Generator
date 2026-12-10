@@ -35,6 +35,7 @@ export function SpriteStage() {
   const [frameIdx, setFrameIdx] = useState(0);
   const [zoom, setZoom] = useState<1 | 2 | 3>(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [loadingBlocks, setLoadingBlocks] = useState(1);
   const [downloading, setDownloading] = useState<string | null>(null);
 
   const handleDownload = async (key: string, path: string, filename: string) => {
@@ -72,17 +73,31 @@ export function SpriteStage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isFullscreen, tab]);
 
+  useEffect(() => {
+    if (!state.isGenerating) return;
+    const id = window.setInterval(() => {
+      setLoadingBlocks((prev) => (prev >= 8 ? 1 : prev + 1));
+    }, 240);
+    return () => window.clearInterval(id);
+  }, [state.isGenerating]);
+
   if (state.isGenerating) {
     return (
       <section className="pixel-card flex min-h-[540px] flex-col items-center justify-center rounded-lg p-8 text-center">
         <div className="mb-5 grid grid-cols-4 gap-1.5 rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--bg-canvas)] p-3 shadow-[3px_3px_0px_#d6d3c7]">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <span
-              key={i}
-              style={{ animationDelay: `${i * 120}ms` }}
-              className="animate-pixel-block h-4 w-4 rounded-[1px] border border-[var(--border-ink)] bg-[var(--accent-primary)]"
-            />
-          ))}
+          {Array.from({ length: 8 }).map((_, i) => {
+            const filled = i < loadingBlocks;
+            return (
+              <span
+                key={i}
+                className={`h-4 w-4 rounded-[1px] border transition-colors duration-100 ${
+                  filled
+                    ? "border-[var(--border-ink)] bg-[var(--accent-primary)]"
+                    : "border-[#d6d3c7] bg-[#eceae2]"
+                }`}
+              />
+            );
+          })}
         </div>
         <p className="font-pixel text-[13px] font-bold text-[var(--ink-primary)]">
           {state.batchProgress
