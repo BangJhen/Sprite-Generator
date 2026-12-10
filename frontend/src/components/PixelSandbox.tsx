@@ -420,6 +420,8 @@ export function PixelSandbox() {
         triggerAttack();
       } else if (wantDefend && player.grounded) {
         player.vx *= 0.72;
+        if (moveLeft && !moveRight) player.facing = -1;
+        else if (moveRight && !moveLeft) player.facing = 1;
         if (player.action !== "defense") {
           player.action = "defense";
           player.animTime = 0;
@@ -489,13 +491,6 @@ export function PixelSandbox() {
       // Render world
       ctx.imageSmoothingEnabled = false;
       drawPixelWorld(dt);
-
-      // Defense pixel aura ring
-      if (player.action === "defense") {
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(Math.round(player.x - 36), Math.round(player.y - 96), 72, 92);
-      }
 
       // Draw current sprite frame
       const clip =
