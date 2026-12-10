@@ -14,7 +14,7 @@ type PlayerSlot =
   | "victory"
   | "defeat";
 
-type EnemySlot = "idle" | "walk" | "attack" | "hurt" | "defeat";
+type EnemySlot = "idle" | "walk" | "attack" | "hurt" | "victory" | "defeat";
 
 const PLAYER_SLOTS: { id: PlayerSlot; label: string; keyHint: string }[] = [
   { id: "idle", label: "Idle", keyHint: "Stand" },
@@ -32,6 +32,7 @@ const ENEMY_SLOTS: { id: EnemySlot; label: string }[] = [
   { id: "walk", label: "Enemy Walk" },
   { id: "attack", label: "Enemy Attack" },
   { id: "hurt", label: "Enemy Hurt" },
+  { id: "victory", label: "Enemy Victory" },
   { id: "defeat", label: "Enemy Defeat" },
 ];
 
@@ -256,6 +257,7 @@ export function PixelSandbox() {
       walk: pickBestJobForSlot(enemyPool, "walk"),
       attack: pickBestJobForSlot(enemyPool, "attack"),
       hurt: pickBestJobForSlot(enemyPool, "hurt"),
+      victory: pickBestJobForSlot(enemyPool, "victory"),
       defeat: pickBestJobForSlot(enemyPool, "defeat"),
     }),
     [enemyPool]
@@ -286,6 +288,7 @@ export function PixelSandbox() {
       walk: enemyOverrides.walk ?? defaultEnemySlots.walk,
       attack: enemyOverrides.attack ?? defaultEnemySlots.attack,
       hurt: enemyOverrides.hurt ?? defaultEnemySlots.hurt,
+      victory: enemyOverrides.victory ?? defaultEnemySlots.victory,
       defeat: enemyOverrides.defeat ?? defaultEnemySlots.defeat,
     }),
     [enemyOverrides, defaultEnemySlots]
@@ -819,8 +822,8 @@ export function PixelSandbox() {
           }
         } else if (!playerAlive) {
           enemy.vx = 0;
-          if (enemy.action !== "idle") {
-            enemy.action = "idle";
+          if (enemy.action !== "victory") {
+            enemy.action = "victory";
             enemy.animTime = 0;
           }
         } else if (enemy.hurtLock > 0) {
