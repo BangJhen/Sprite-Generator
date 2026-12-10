@@ -46,6 +46,7 @@ interface StudioState {
   fps: number;
   frameCount: FrameCountOption;
   isGenerating: boolean;
+  batchProgress: { current: number; total: number; label: string } | null;
   isMirroring: boolean;
   elapsedSeconds: number;
   error: string | null;
@@ -67,7 +68,15 @@ interface StudioActions {
   setBodyType: (bodyType: BodyType) => void;
   setFps: (fps: number) => void;
   setFrameCount: (count: FrameCountOption) => void;
-  generate: () => Promise<void>;
+  generate: (options?: { labelOverride?: string; forceRegenerate?: boolean }) => Promise<void>;
+  generateBatch: (
+    presets: AnimationPreset[],
+    options: { skipDuplicates: boolean }
+  ) => Promise<void>;
+  resolveDuplicateLabel: (baseLabel: string) => {
+    isDuplicate: boolean;
+    nextLabel: string;
+  };
   mirrorCurrent: () => Promise<void>;
   selectHistoryItem: (item: GenerateResult) => void;
   deleteHistoryItem: (jobId: string) => Promise<void>;
@@ -119,6 +128,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [fps, setFps] = useState<number>(10);
   const [frameCount, setFrameCount] = useState<FrameCountOption>(8);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+    label: string;
+  } | null>(null);
   const [isMirroring, setIsMirroring] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
@@ -249,66 +263,199 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     (file || selectedCharacter) && prompt.trim().length > 0 && !isGenerating
   );
 
-  const generate = useCallback(async () => {
-    if ((!file && !selectedCharacter) || !prompt.trim() || isGenerating) return;
-    setError(null);
-    setIsGenerating(true);
-    setElapsedSeconds(0);
-
-    const startedAt = Date.now();
-    timerRef.current = window.setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    }, 500);
-
-    try {
-      const label = activePresetId ?? "custom_anim";
-      const data = await requestSpriteGeneration({
-        file: selectedCharacter ? null : file,
-        characterId: selectedCharacter?.character_id ?? null,
-        prompt: prompt.trim(),
-        model: selectedModel.id,
-        provider: selectedModel.provider,
-        facing,
-        bodyType,
-        fps,
-        frameCount,
-        label,
+  const resolveDuplicateLabel = useCallback(
+    (baseLabel: string) => {
+      const cleanBase = baseLabel.trim().toLowerCase() || "custom_anim";
+      const scopedHistory = history.filter((item) => {
+        if (selectedCharacter) {
+          return item.character_id === selectedCharacter.character_id;
+        }
+        if (file) {
+          return item.reference_filename === file.name && !item.character_id;
+        }
+        return false;
       });
-      setResult(data);
-      setHistory((prev) => [data, ...prev.filter((h) => h.job_id !== data.job_id)]);
-      if (data.character_id && !data.cached) {
-        setCharacters((prev) =>
-          prev.map((c) =>
-            c.character_id === data.character_id
-              ? { ...c, animation_count: c.animation_count + 1 }
-              : c
-          )
-        );
+      const existingLabels = new Set(scopedHistory.map((item) => item.label.toLowerCase()));
+      if (!existingLabels.has(cleanBase)) {
+        return { isDuplicate: false, nextLabel: cleanBase };
       }
-      if (!data.cached && data.cost_usd) {
-        setTotalCostUsd((prev) => Number((prev + (data.cost_usd ?? 0)).toFixed(4)));
+      let idx = 2;
+      while (existingLabels.has(`${cleanBase} (${idx})`)) {
+        idx += 1;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate sprite sheet.");
-    } finally {
-      if (timerRef.current !== null) {
-        window.clearInterval(timerRef.current);
-        timerRef.current = null;
+      return { isDuplicate: true, nextLabel: `${cleanBase} (${idx})` };
+    },
+    [history, selectedCharacter, file]
+  );
+
+  const generate = useCallback(
+    async (options?: { labelOverride?: string; forceRegenerate?: boolean }) => {
+      if ((!file && !selectedCharacter) || !prompt.trim() || isGenerating) return;
+      setError(null);
+      setIsGenerating(true);
+      setElapsedSeconds(0);
+
+      const startedAt = Date.now();
+      timerRef.current = window.setInterval(() => {
+        setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+      }, 500);
+
+      try {
+        const label = options?.labelOverride ?? activePresetId ?? "custom_anim";
+        const data = await requestSpriteGeneration({
+          file: selectedCharacter ? null : file,
+          characterId: selectedCharacter?.character_id ?? null,
+          prompt: prompt.trim(),
+          model: selectedModel.id,
+          provider: selectedModel.provider,
+          facing,
+          bodyType,
+          fps,
+          frameCount,
+          label,
+          forceRegenerate: options?.forceRegenerate ?? false,
+        });
+        setResult(data);
+        setHistory((prev) => [data, ...prev.filter((h) => h.job_id !== data.job_id)]);
+        if (data.character_id && !data.cached) {
+          setCharacters((prev) =>
+            prev.map((c) =>
+              c.character_id === data.character_id
+                ? { ...c, animation_count: c.animation_count + 1 }
+                : c
+            )
+          );
+        }
+        if (!data.cached && data.cost_usd) {
+          setTotalCostUsd((prev) => Number((prev + (data.cost_usd ?? 0)).toFixed(4)));
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to generate sprite sheet.");
+      } finally {
+        if (timerRef.current !== null) {
+          window.clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        setIsGenerating(false);
       }
-      setIsGenerating(false);
-    }
-  }, [
-    file,
-    selectedCharacter,
-    prompt,
-    isGenerating,
-    activePresetId,
-    selectedModel,
-    facing,
-    bodyType,
-    fps,
-    frameCount,
-  ]);
+    },
+    [
+      file,
+      selectedCharacter,
+      prompt,
+      isGenerating,
+      activePresetId,
+      selectedModel,
+      facing,
+      bodyType,
+      fps,
+      frameCount,
+    ]
+  );
+
+  const generateBatch = useCallback(
+    async (
+      targetPresets: AnimationPreset[],
+      options: { skipDuplicates: boolean }
+    ) => {
+      if ((!file && !selectedCharacter) || isGenerating || targetPresets.length === 0) return;
+
+      const existingLabels = new Set(
+        history
+          .filter((item) => {
+            if (selectedCharacter) return item.character_id === selectedCharacter.character_id;
+            if (file) return item.reference_filename === file.name && !item.character_id;
+            return false;
+          })
+          .map((item) => item.label.toLowerCase())
+      );
+
+      const queue: { preset: AnimationPreset; label: string; forceRegenerate: boolean }[] = [];
+      for (const preset of targetPresets) {
+        const base = preset.id.toLowerCase();
+        if (!existingLabels.has(base)) {
+          queue.push({ preset, label: base, forceRegenerate: false });
+          existingLabels.add(base);
+        } else if (!options.skipDuplicates) {
+          let idx = 2;
+          while (existingLabels.has(`${base} (${idx})`)) {
+            idx += 1;
+          }
+          const next = `${base} (${idx})`;
+          queue.push({ preset, label: next, forceRegenerate: true });
+          existingLabels.add(next);
+        }
+      }
+
+      if (queue.length === 0) return;
+
+      setError(null);
+      setIsGenerating(true);
+      setElapsedSeconds(0);
+      const startedAt = Date.now();
+      timerRef.current = window.setInterval(() => {
+        setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+      }, 500);
+
+      try {
+        for (let i = 0; i < queue.length; i++) {
+          const item = queue[i];
+          setBatchProgress({
+            current: i + 1,
+            total: queue.length,
+            label: item.label,
+          });
+          const data = await requestSpriteGeneration({
+            file: selectedCharacter ? null : file,
+            characterId: selectedCharacter?.character_id ?? null,
+            prompt: item.preset.prompt,
+            model: selectedModel.id,
+            provider: selectedModel.provider,
+            facing,
+            bodyType,
+            fps,
+            frameCount,
+            label: item.label,
+            forceRegenerate: item.forceRegenerate,
+          });
+          setResult(data);
+          setHistory((prev) => [data, ...prev.filter((h) => h.job_id !== data.job_id)]);
+          if (data.character_id && !data.cached) {
+            setCharacters((prev) =>
+              prev.map((c) =>
+                c.character_id === data.character_id
+                  ? { ...c, animation_count: c.animation_count + 1 }
+                  : c
+              )
+            );
+          }
+          if (!data.cached && data.cost_usd) {
+            setTotalCostUsd((prev) => Number((prev + (data.cost_usd ?? 0)).toFixed(4)));
+          }
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Batch generation failed.");
+      } finally {
+        if (timerRef.current !== null) {
+          window.clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        setBatchProgress(null);
+        setIsGenerating(false);
+      }
+    },
+    [
+      file,
+      selectedCharacter,
+      isGenerating,
+      history,
+      selectedModel,
+      facing,
+      bodyType,
+      fps,
+      frameCount,
+    ]
+  );
 
   const mirrorCurrent = useCallback(async () => {
     if (!result || isMirroring || isGenerating) return;
@@ -384,6 +531,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         fps,
         frameCount,
         isGenerating,
+        batchProgress,
         isMirroring,
         elapsedSeconds,
         error,
@@ -405,6 +553,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setFps,
         setFrameCount,
         generate,
+        generateBatch,
+        resolveDuplicateLabel,
         mirrorCurrent,
         selectHistoryItem,
         deleteHistoryItem,
@@ -433,6 +583,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       fps,
       frameCount,
       isGenerating,
+      batchProgress,
       isMirroring,
       elapsedSeconds,
       error,
@@ -446,6 +597,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setPrompt,
       applyPreset,
       generate,
+      generateBatch,
+      resolveDuplicateLabel,
       mirrorCurrent,
       selectHistoryItem,
       deleteHistoryItem,

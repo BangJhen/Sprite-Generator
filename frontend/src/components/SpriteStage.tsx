@@ -85,7 +85,9 @@ export function SpriteStage() {
           ))}
         </div>
         <p className="font-pixel text-[13px] font-bold text-[var(--ink-primary)]">
-          RENDERING {state.frameCount} FRAMES...
+          {state.batchProgress
+            ? `PACK ${state.batchProgress.current}/${state.batchProgress.total}: ${state.batchProgress.label.toUpperCase()}`
+            : `RENDERING ${state.frameCount} FRAMES...`}
         </p>
         <p className="mt-1.5 font-mono text-[12px] text-[var(--ink-secondary)]">
           {state.elapsedSeconds}s elapsed · slicing &amp; foot-anchoring locally

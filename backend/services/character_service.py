@@ -20,7 +20,7 @@ from ..db.sqlite import (
     list_history,
 )
 from ..schemas.sprite import BodyType, CharacterRecord
-from .storage import ensure_output_root, sanitize_label
+from .storage import ensure_output_root, sanitize_slug
 
 
 def _characters_root() -> Path:
@@ -101,7 +101,7 @@ def build_character_package_zip(character_id: str) -> tuple[str, bytes]:
         raise FileNotFoundError(f"Character not found: {character_id}")
 
     animations = list_history(limit=200, character_id=character_id)
-    slug = sanitize_label(char["name"])
+    slug = sanitize_slug(char["name"])
     output_root = ensure_output_root()
 
     buf = io.BytesIO()
@@ -118,7 +118,7 @@ def build_character_package_zip(character_id: str) -> tuple[str, bytes]:
             if not job_dir.is_dir():
                 continue
 
-            base_folder = sanitize_label(f"{anim['label']}_{anim['facing']}")
+            base_folder = sanitize_slug(f"{anim['label']}_{anim['facing']}")
             count = used_folders.get(base_folder, 0) + 1
             used_folders[base_folder] = count
             folder = base_folder if count == 1 else f"{base_folder}_{count}"

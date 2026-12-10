@@ -16,7 +16,14 @@ def ensure_output_root() -> Path:
 
 
 def sanitize_label(value: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", value.strip()).strip("_").lower()
+    cleaned = re.sub(r"[^a-zA-Z0-9_() -]+", "_", value.strip()).strip("_ ").lower()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned or "anim"
+
+
+def sanitize_slug(value: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", value.strip())
+    cleaned = re.sub(r"_+", "_", cleaned).strip("_").lower()
     return cleaned or "anim"
 
 

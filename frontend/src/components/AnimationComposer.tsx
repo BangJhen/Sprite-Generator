@@ -2,6 +2,10 @@
 
 import { useMemo, useState } from "react";
 import {
+  DuplicateConfirmModal,
+  PackageConfirmModal,
+} from "@/components/PackageConfirmModal";
+import {
   useStudio,
   type FacingDirection,
 } from "@/components/StudioProvider";
@@ -27,6 +31,31 @@ const FRAME_OPTIONS: { value: FrameCountOption; label: string; grid: string }[] 
 export function AnimationComposer() {
   const { state, actions, meta } = useStudio();
   const [category, setCategory] = useState<PresetCategory>("general");
+  const [showPackModal, setShowPackModal] = useState(false);
+  const [dupPromptState, setDupPromptState] = useState<{
+    baseLabel: string;
+    nextLabel: string;
+  } | null>(null);
+
+  const packPresets = useMemo(() => {
+    const ids =
+      state.bodyType === "non_humanoid"
+        ? ["nh_idle", "nh_move", "nh_hop", "nh_pulse", "nh_guard", "nh_hurt"]
+        : ["idle", "walk", "jump", "punch", "block", "hurt"];
+    return ids
+      .map((id) => meta.presets.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  }, [meta.presets, state.bodyType]);
+
+  const handleSingleGenerate = () => {
+    const base = state.activePresetId ?? "custom_anim";
+    const dup = actions.resolveDuplicateLabel(base);
+    if (dup.isDuplicate) {
+      setDupPromptState({ baseLabel: base, nextLabel: dup.nextLabel });
+      return;
+    }
+    void actions.generate({ labelOverride: dup.nextLabel });
+  };
 
   const visiblePresets = useMemo(
     () => meta.presets.filter((p) => (p.category ?? "general") === category),
@@ -302,13 +331,47 @@ export function AnimationComposer() {
       <button
         type="button"
         disabled={!meta.canGenerate}
-        onClick={() => void actions.generate()}
+        onClick={handleSingleGenerate}
         className="pixel-btn-primary font-pixel flex h-11 w-full items-center justify-center rounded-md bg-[var(--accent-primary)] px-4 text-[12px] font-bold tracking-wide text-white disabled:cursor-not-allowed disabled:bg-[#93c5fd] disabled:text-white"
       >
-        {state.isGenerating
-          ? `GENERATING ${state.frameCount}F (${state.elapsedSeconds}S)...`
-          : "GENERATE SPRITE SHEET"}
+        {state.batchProgress
+          ? `PACK ${state.batchProgress.current}/${state.batchProgress.total}: ${state.batchProgress.label.toUpperCase()} (${state.elapsedSeconds}S)`
+          : state.isGenerating
+            ? `GENERATING ${state.frameCount}F (${state.elapsedSeconds}S)...`
+            : "GENERATE SPRITE SHEET"}
       </button>
+
+      <button
+        type="button"
+        disabled={!meta.canGenerate || packPresets.length === 0}
+        onClick={() => setShowPackModal(true)}
+        className="pixel-btn-secondary flex h-9 w-full items-center justify-between rounded-md px-3 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span>Generate Starter Pack ({packPresets.length} anims)</span>
+        <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
+          ~${(packPresets.length * meta.selectedModel.cost_usd).toFixed(3)}
+        </span>
+      </button>
+
+      <PackageConfirmModal
+        key={`${state.bodyType}-${packPresets.length}-${showPackModal}`}
+        open={showPackModal}
+        onClose={() => setShowPackModal(false)}
+        packPresets={packPresets}
+      />
+
+      <DuplicateConfirmModal
+        open={Boolean(dupPromptState)}
+        baseLabel={dupPromptState?.baseLabel ?? ""}
+        nextLabel={dupPromptState?.nextLabel ?? ""}
+        costUsd={meta.selectedModel.cost_usd}
+        onCancel={() => setDupPromptState(null)}
+        onConfirm={() => {
+          const next = dupPromptState?.nextLabel;
+          setDupPromptState(null);
+          void actions.generate({ labelOverride: next, forceRegenerate: true });
+        }}
+      />
     </section>
   );
 }

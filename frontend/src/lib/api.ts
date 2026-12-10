@@ -268,6 +268,7 @@ export async function requestSpriteGeneration(params: {
   fps: number;
   frameCount: FrameCountOption;
   label: string;
+  forceRegenerate?: boolean;
 }): Promise<GenerateResult> {
   const form = new FormData();
   if (params.file) {
@@ -284,6 +285,9 @@ export async function requestSpriteGeneration(params: {
   form.append("fps", String(params.fps));
   form.append("frame_count", String(params.frameCount));
   form.append("label", params.label);
+  if (params.forceRegenerate) {
+    form.append("force_regenerate", "true");
+  }
 
   const res = await fetch(`${API_BASE}/api/generate`, {
     method: "POST",

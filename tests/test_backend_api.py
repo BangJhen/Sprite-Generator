@@ -184,10 +184,27 @@ class BackendApiTests(unittest.TestCase):
                 self.assertEqual(gen.json()["character_id"], char_id)
                 self.assertEqual(gen.json()["character_name"], "HoverBot")
 
-                # Character list should reflect animation_count == 1
+                # Duplicate label like "walk (2)" with force_regenerate=True should keep label and zip safely
+                dup_gen = self.client.post(
+                    "/api/generate",
+                    data={
+                        "character_id": char_id,
+                        "prompt": "gentle hover idle",
+                        "model": "google/flash-image-2.5",
+                        "facing": "right",
+                        "body_type": "non_humanoid",
+                        "fps": "10",
+                        "label": "idle (2)",
+                        "force_regenerate": "true",
+                    },
+                )
+                self.assertEqual(dup_gen.status_code, 200)
+                self.assertEqual(dup_gen.json()["label"], "idle (2)")
+
+                # Character list should reflect animation_count == 2
                 chars_list = self.client.get("/api/characters").json()["items"]
                 self.assertEqual(len(chars_list), 1)
-                self.assertEqual(chars_list[0]["animation_count"], 1)
+                self.assertEqual(chars_list[0]["animation_count"], 2)
 
                 # Download character animation package ZIP
                 pkg = self.client.get(f"/api/characters/{char_id}/package.zip")
@@ -199,9 +216,10 @@ class BackendApiTests(unittest.TestCase):
                     self.assertIn("reference.png", names)
                     self.assertIn("idle_right/spritesheet.png", names)
                     self.assertIn("idle_right/frame_00.png", names)
+                    self.assertIn("idle_2_right/spritesheet.png", names)
                     manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
                     self.assertEqual(manifest["name"], "HoverBot")
-                    self.assertEqual(manifest["animation_count"], 1)
+                    self.assertEqual(manifest["animation_count"], 2)
 
                 # Delete character
                 deleted = self.client.delete(f"/api/characters/{char_id}")
