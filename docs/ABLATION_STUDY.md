@@ -21,7 +21,8 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E09** | Kategorisasi Preset | Flat 5 preset vs **3 Kategori (24 Preset: General / Non-humanoid / Weapon)** | Tidak memaksa senjata tak ada | Konsisten | Sesuai tipe karakter & aset | \$0.000 overhead | **Aktif** |
 | **E10** | Efisiensi Biaya | Tanpa cache/mirror vs **SHA-256 Cache + Local Mirror + 512px Downscale** | Identik 100% | Identik 100% (*FLIP_LEFT_RIGHT*) | Sama + 2 arah gratis | **\$0.000 (hit/mirror)** | **Aktif** |
 | **E11** | Densitas Grid Frame | Tetap 8F (`4×2`) vs **Konfigurabel `8F` (`4×2`) / `12F` (`4×3`) / `16F` (`4×4`)** | Konsisten (8–12F terbaik) | Tajam hingga 16F (~316×212px/sel) | Lebih mulus pada 12F & 16F | **\$0.039 (tetap 1 call)** | **Aktif** |
-| **E12** | Isolasi Sel & Bleed | Gutter ±12% polos vs **Cell-Isolation Prompt + Gutter ±18% + Border-Bleed Pruning** | 100% utuh | Bebas artefak tepi | Efek slash tidak bocor ke frame sebelah | **\$0.000 overhead** | **Aktif** |
+| **E12** | Isolasi Sel & Bleed | Gutter ±12% polos vs **Cell-Isolation Prompt + Gutter ±18% + Border-Bleed Pruning** | 100% utuh | Bebas artefak tepi | Efek slash tidak bocor ke frame sebelah | **\$0.000 overhead** | Ditingkatkan di E13 |
+| **E13** | **Uncut VFX Ownership** | Rigid vertical crop vs **Row-Level Connected-Component Ownership + 65–70% Scale Headroom** | **100% utuh** | **Tajam & bersih** | **Efek slash/trail 100% utuh (tidak terpotong) & 0% bleed** | **\$0.000 overhead** | **Aktif** |
 
 ---
 
@@ -107,3 +108,10 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   2. **Widened Adaptive Gutter Search**: memperlebar margin pencarian celah kosong `_find_gutters()` dari `±12%` menjadi `±18%`.
   3. **Border-Bleed Pruning (`_remove_border_bleed`)**: mendeteksi *connected components* pada `cutout` RGBA tiap sel sebelum tight-crop; komponen terpisah yang menyentuh tepi potongan (`x ≤ 1`, `x ≥ w-2`, `y ≤ 1`, `y ≥ h-2`) dengan luas `< 30%` dari tubuh utama otomatis dihapus, sementara tubuh karakter utama dan percikan VFX di dalam sel tetap utuh 100%.
 - **Keputusan**: Aktif di setiap proses slicing dengan overhead CPU < 5 ms per frame (`$0.00`).
+
+### E13 — Ablasi Slicing Berbasis Kepemilikan Komponen (*Row-Level Connected-Component Ownership*)
+- **Keterbatasan E12**: Pemotongan garis lurus vertikal di `x_splits` + `_remove_border_bleed` membersihkan serpihan di Frame 6, tetapi ujung efek *slash* di Frame 5 tetap **terpotong** jika melewati batas garis vertikal—terlihat janggal saat dimainkan di game engine.
+- **Intervensi**:
+  1. **Row-Level Component Ownership (`_extract_row_frames_uncut`)**: ekstraksi alpha dan pelabelan *4-connected components* dilakukan pada 1 baris penuh (`row_band`) sebelum pemisahan kolom. Setiap komponen utuh (termasuk busur *slash* / *trail* yang ujungnya melampaui batas nominal) dialokasikan 100% ke kolom pemilik mayoritas pikselnya tanpa dipotong, kecuali jika dua karakter benar-benar menyatu secara fisik lintas kolom.
+  2. **Prompt Scale Headroom**: menginstruksikan skala karakter **~65–70% tinggi sel** agar ruang untuk efek *slash*, senjata panjang, dan *motion trail* cukup lega untuk tampil penuh dan tidak terpotong sejak tahap generasi.
+- **Hasil**: Diuji secara otomatis pada `test_row_ownership_slicing_keeps_wide_slash_uncut_with_zero_neighbor_bleed` — efek *slash* yang melampaui batas nominal 18px tetap 100% utuh di Frame 0 (lebar ≥ 85px) dengan 0 piksel cyan bocor ke Frame 1.

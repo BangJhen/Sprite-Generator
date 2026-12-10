@@ -34,46 +34,131 @@ def _find_gutters(sheet_rgba: Image.Image, count: int, axis: int, tol: int = 28)
     return splits
 
 
-def _remove_border_bleed(cell_cutout: Image.Image, max_area_ratio: float = 0.30) -> Image.Image:
-    """Erase disconnected foreign fragments (e.g. neighbor slash bleed) touching cell cut borders."""
-    arr = np.array(cell_cutout.convert("RGBA"))
-    alpha = arr[:, :, 3] > 16
-    h, w = alpha.shape
-    if not alpha.any():
-        return cell_cutout
-
+def _label_components(alpha_mask: np.ndarray) -> list[dict[str, Any]]:
+    """Find 4-connected foreground components in a boolean mask."""
+    h, w = alpha_mask.shape
     visited = np.zeros((h, w), dtype=bool)
-    components: list[tuple[int, bool, list[tuple[int, int]]]] = []
+    components: list[dict[str, Any]] = []
+    ys, xs = np.nonzero(alpha_mask)
 
-    ys, xs = np.nonzero(alpha)
     for sy, sx in zip(ys.tolist(), xs.tolist()):
         if visited[sy, sx]:
             continue
         q: deque[tuple[int, int]] = deque([(sy, sx)])
         visited[sy, sx] = True
         pixels: list[tuple[int, int]] = []
+        min_x = max_x = sx
+        min_y = max_y = sy
         touches_border = False
         while q:
             cy, cx = q.popleft()
             pixels.append((cy, cx))
+            if cx < min_x:
+                min_x = cx
+            if cx > max_x:
+                max_x = cx
+            if cy < min_y:
+                min_y = cy
+            if cy > max_y:
+                max_y = cy
             if cx <= 1 or cx >= w - 2 or cy <= 1 or cy >= h - 2:
                 touches_border = True
             for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
-                if 0 <= ny < h and 0 <= nx < w and alpha[ny, nx] and not visited[ny, nx]:
+                if 0 <= ny < h and 0 <= nx < w and alpha_mask[ny, nx] and not visited[ny, nx]:
                     visited[ny, nx] = True
                     q.append((ny, nx))
-        components.append((len(pixels), touches_border, pixels))
+        components.append(
+            {
+                "area": len(pixels),
+                "touches_border": touches_border,
+                "pixels": pixels,
+                "bbox": (min_x, min_y, max_x + 1, max_y + 1),
+            }
+        )
+    return components
 
+
+def _remove_border_bleed(cell_cutout: Image.Image, max_area_ratio: float = 0.30) -> Image.Image:
+    """Erase disconnected foreign fragments (e.g. neighbor slash bleed) touching cell cut borders."""
+    arr = np.array(cell_cutout.convert("RGBA"))
+    alpha = arr[:, :, 3] > 16
+    if not alpha.any():
+        return cell_cutout
+
+    components = _label_components(alpha)
     if len(components) <= 1:
         return cell_cutout
 
-    main_area = max(c[0] for c in components)
+    main_area = max(c["area"] for c in components)
     cleaned = arr.copy()
-    for area, touches_border, pixels in components:
-        if touches_border and area < main_area * max_area_ratio:
-            for py, px in pixels:
+    for comp in components:
+        if comp["touches_border"] and comp["area"] < main_area * max_area_ratio:
+            for py, px in comp["pixels"]:
                 cleaned[py, px, 3] = 0
     return Image.fromarray(cleaned, mode="RGBA")
+
+
+def _extract_row_frames_uncut(
+    row_band: Image.Image,
+    cols: int,
+    bg_tolerance: int,
+) -> list[Image.Image]:
+    """Slice a row band using component ownership so wide slash/trail arcs stay 100% uncut."""
+    x_splits = _find_gutters(row_band, cols, axis=1, tol=bg_tolerance)
+    try:
+        row_res = extract_character(row_band, method="auto", tolerance=bg_tolerance)
+        row_arr = np.array(row_res.cutout.convert("RGBA"))
+    except Exception:
+        return [Image.new("RGBA", (16, 16), (0, 0, 0, 0)) for _ in range(cols)]
+
+    alpha = row_arr[:, :, 3] > 16
+    h, w = alpha.shape
+    components = _label_components(alpha)
+    cell_w = w / max(1, cols)
+    col_centers = [(x_splits[c] + x_splits[c + 1]) / 2.0 for c in range(cols)]
+
+    def _col_for_x(x: int) -> int:
+        for c in range(cols):
+            if x < x_splits[c + 1]:
+                return c
+        return cols - 1
+
+    # Assign each component to its owning column without chopping wide slashes/trails.
+    owned_arrays = [np.zeros((h, w, 4), dtype=np.uint8) for _ in range(cols)]
+
+    for comp in components:
+        min_x, _min_y, max_x, _max_y = comp["bbox"]
+        comp_w = max_x - min_x
+        col_counts = [0] * cols
+        for _py, px in comp["pixels"]:
+            col_counts[_col_for_x(px)] += 1
+
+        # Detect if two distinct characters physically fused across a gutter
+        heavy_cols = [c for c, cnt in enumerate(col_counts) if cnt >= comp["area"] * 0.28]
+        if len(heavy_cols) >= 2 and comp_w > cell_w * 1.25:
+            # Split fused characters along gutter boundaries
+            for py, px in comp["pixels"]:
+                c = _col_for_x(px)
+                owned_arrays[c][py, px] = row_arr[py, px]
+            continue
+
+        # Otherwise keep the entire component 100% intact in its primary owning column!
+        best_col = int(np.argmax(col_counts))
+        if col_counts[best_col] == 0:
+            mid_x = (min_x + max_x) / 2.0
+            best_col = int(np.argmin([abs(mid_x - cx) for cx in col_centers]))
+        for py, px in comp["pixels"]:
+            owned_arrays[best_col][py, px] = row_arr[py, px]
+
+    frames: list[Image.Image] = []
+    for c in range(cols):
+        frame_im = Image.fromarray(owned_arrays[c], mode="RGBA")
+        bbox = frame_im.getbbox()
+        if bbox:
+            frames.append(frame_im.crop(bbox))
+        else:
+            frames.append(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
+    return frames
 
 
 def slice_sprite_sheet(
@@ -100,17 +185,7 @@ def slice_sprite_sheet(
 
     for r in range(rows):
         row_band = sheet_rgba.crop((0, y_splits[r], sheet_rgba.width, y_splits[r + 1]))
-        x_splits = _find_gutters(row_band, cols, axis=1, tol=bg_tolerance)
-        for c in range(cols):
-            cell = row_band.crop((x_splits[c], 0, x_splits[c + 1], row_band.height))
-            try:
-                res = extract_character(cell, method="auto", tolerance=bg_tolerance)
-                cleaned = _remove_border_bleed(res.cutout)
-                bbox = cleaned.getbbox()
-                extracted.append(cleaned.crop(bbox) if bbox else res.cropped)
-            except Exception:
-                # Fallback if cell is empty or faint: keep transparent placeholder.
-                extracted.append(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
+        extracted.extend(_extract_row_frames_uncut(row_band, cols=cols, bg_tolerance=bg_tolerance))
 
     max_w = max(im.width for im in extracted)
     max_h = max(im.height for im in extracted)

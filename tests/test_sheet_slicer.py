@@ -9,10 +9,30 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from sprite_generator.sheet_slicer import _remove_border_bleed, slice_sprite_sheet
+from sprite_generator.sheet_slicer import _extract_row_frames_uncut, _remove_border_bleed, slice_sprite_sheet
 
 
 class SheetSlicerTests(unittest.TestCase):
+    def test_row_ownership_slicing_keeps_wide_slash_uncut_with_zero_neighbor_bleed(self) -> None:
+        # 2-column row band (200x100): nominal split is at x=100
+        row = Image.new("RGB", (200, 100), (255, 255, 255))
+        d = ImageDraw.Draw(row)
+        # Frame 0 character body (x=30..65) + wide cyan slash extending past x=100 to x=118!
+        d.rectangle((30, 25, 65, 90), fill=(40, 80, 180))
+        d.rectangle((65, 45, 118, 56), fill=(0, 240, 255))
+        # Frame 1 character body (x=140..175), no cyan at all
+        d.rectangle((140, 25, 175, 90), fill=(40, 80, 180))
+
+        frames = _extract_row_frames_uncut(row.convert("RGBA"), cols=2, bg_tolerance=28)
+        self.assertEqual(len(frames), 2)
+        # Frame 0 must retain the FULL uncut slash width (119 - 30 = 89px)
+        self.assertGreaterEqual(frames[0].width, 85)
+        # Frame 1 must contain ONLY Frame 1's body (width ~36px) and ZERO cyan bleed
+        self.assertLessEqual(frames[1].width, 40)
+        f1_pixels = list(frames[1].getdata())
+        cyan_in_f1 = sum(1 for r, g, b, a in f1_pixels if a > 0 and g > 200 and b > 200 and r < 50)
+        self.assertEqual(cyan_in_f1, 0)
+
     def test_remove_border_bleed_prunes_edge_sliver_and_keeps_interior_fx(self) -> None:
         cell = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
         d = ImageDraw.Draw(cell)
