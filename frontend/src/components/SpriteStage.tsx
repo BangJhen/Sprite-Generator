@@ -33,7 +33,8 @@ export function SpriteStage() {
   const [tab, setTab] = useState<StageTab>("animation");
   const [isPlaying, setIsPlaying] = useState(true);
   const [frameIdx, setFrameIdx] = useState(0);
-  const [zoom, setZoom] = useState<1 | 2>(1);
+  const [zoom, setZoom] = useState<1 | 2 | 3>(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
 
   const handleDownload = async (key: string, path: string, filename: string) => {
@@ -56,6 +57,20 @@ export function SpriteStage() {
     }, ms);
     return () => window.clearInterval(id);
   }, [result, isPlaying, tab, frameCount]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsFullscreen(false);
+      } else if (e.key === " " && tab === "animation") {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreen, tab]);
 
   if (state.isGenerating) {
     return (
@@ -139,6 +154,13 @@ export function SpriteStage() {
           >
             {state.isMirroring ? "Flipping..." : "Flip Left/Right (Free)"}
           </button>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(true)}
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-sans text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+          >
+            Fullscreen
+          </button>
           <span>{result.elapsed_seconds}s</span>
           <span>{result.fps} fps</span>
           <span>{result.model.split("/").pop()}</span>
@@ -220,7 +242,7 @@ export function SpriteStage() {
           </span>
 
           <div className="inline-flex rounded-md bg-[var(--bg-subtle)] p-0.5">
-            {([1, 2] as const).map((z) => (
+            {([1, 2, 3] as const).map((z) => (
               <button
                 key={z}
                 type="button"
@@ -287,6 +309,147 @@ export function SpriteStage() {
           </button>
         </div>
       </div>
+
+      {isFullscreen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen sprite preview"
+          className="fixed inset-0 z-50 flex flex-col bg-[var(--bg-surface)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                {result.label}
+              </span>
+              <span className="font-mono text-[12px] text-[var(--ink-secondary)]">
+                {result.facing} · {result.fps} fps · {result.frame_count} frames
+              </span>
+            </div>
+
+            <div className="inline-flex rounded-lg bg-[var(--bg-subtle)] p-1">
+              {TABS.map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
+                      active
+                        ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(false)}
+              className="rounded-md bg-[var(--ink-primary)] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-black"
+            >
+              Exit fullscreen (Esc)
+            </button>
+          </div>
+
+          <div className="pixel-checkerboard relative flex flex-1 items-center justify-center overflow-auto p-8">
+            {tab === "animation" ? (
+              <img
+                src={currentFrameUrl}
+                alt={`Fullscreen frame ${safeIdx + 1}`}
+                style={{ transform: `scale(${zoom})` }}
+                className="pixelated max-h-[68vh] max-w-[80vw] object-contain transition-transform"
+              />
+            ) : null}
+
+            {tab === "frames" ? (
+              <div className="grid w-full max-w-[1100px] grid-cols-2 gap-4 sm:grid-cols-4">
+                {result.frame_urls.map((url, idx) => (
+                  <button
+                    key={url}
+                    type="button"
+                    onClick={() => {
+                      setFrameIdx(idx);
+                      setIsPlaying(false);
+                      setTab("animation");
+                    }}
+                    className="flex flex-col items-center rounded-xl border border-[var(--border-hairline)] bg-white/90 p-4 transition-colors hover:border-[var(--accent-primary)]"
+                  >
+                    <img
+                      src={assetUrl(url)}
+                      alt={`Fullscreen frame ${idx + 1}`}
+                      className="pixelated h-40 w-40 object-contain"
+                    />
+                    <span className="mt-2 font-mono text-[12px] text-[var(--ink-secondary)]">
+                      Frame #{idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {tab === "strip" ? (
+              <div className="w-full max-w-[92vw] overflow-x-auto rounded-xl border border-[var(--border-hairline)] bg-white/90 p-6">
+                <img
+                  src={assetUrl(result.spritesheet_url)}
+                  alt="Fullscreen sprite sheet strip"
+                  className="pixelated mx-auto h-56 max-w-none object-contain"
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {tab === "animation" ? (
+            <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setIsPlaying((p) => !p)}
+                className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                {isPlaying ? "Pause (Space)" : "Play (Space)"}
+              </button>
+
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, result.frame_count - 1)}
+                value={safeIdx}
+                onChange={(e) => {
+                  setIsPlaying(false);
+                  setFrameIdx(Number(e.target.value));
+                }}
+                aria-label="Scrub fullscreen animation frame"
+                className="min-w-[180px] flex-1 accent-[var(--accent-primary)]"
+              />
+
+              <span className="font-mono text-[12px] text-[var(--ink-secondary)]">
+                Frame {safeIdx + 1} / {result.frame_count}
+              </span>
+
+              <div className="inline-flex rounded-md bg-[var(--bg-subtle)] p-0.5">
+                {([1, 2, 3] as const).map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    onClick={() => setZoom(z)}
+                    className={`rounded px-2.5 py-1 font-mono text-[11px] ${
+                      zoom === z
+                        ? "bg-white font-medium text-[var(--ink-primary)]"
+                        : "text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {z}x
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
