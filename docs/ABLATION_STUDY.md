@@ -25,6 +25,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E13** | **Uncut VFX Ownership** | Rigid vertical crop vs **Row-Level Connected-Component Ownership + 65–70% Scale Headroom** | **100% utuh** | **Tajam & bersih** | **Efek slash/trail 100% utuh (tidak terpotong) & 0% bleed** | **\$0.000 overhead** | **Aktif** |
 | **E14** | **Character Library & Package** | Upload ulang tiap animasi vs **Persistent Character Library (`characters` SQLite) + 1-Click ZIP Package** | Konsisten 1 referensi | Identik | Multi-animasi terstruktur per karakter | **\$0.000 overhead** | **Aktif** |
 | **E15** | **Extra-Character Row Guard** | Fixed `cols` bucket vs **Body-Cluster-First Detection (`area >= 30%`, `height >= 68%`) + Even Sampling** | **1 karakter / frame** | **Tajam & bersih** | **Mencegah 2 karakter gabung di 1 frame + VFX utuh** | **\$0.000 overhead** | **Aktif** |
+| **E16** | **In-App Playable Verification** | Preview GIF statis saja vs **2D Pixel Sandbox Arena (Canvas 60fps: Walk/Jump/Attack/Defense + Dummy)** | Verifikasi real-time | `imageSmoothingEnabled=false` | Uji transisi state & *foot-grounding* nyata | **\$0.000** | **Aktif** |
 
 ---
 
@@ -133,3 +134,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   2. **Nearest-Body VFX Attachment**: seluruh partikel, bola energi, dan busur *slash* yang terpisah ditempelkan ke tubuh karakter terdekat secara utuh.
   3. **Evenly-Spaced Single-Character Selection**: jika jumlah karakter terdeteksi `K > cols` (mis. 5 karakter di baris 4-kolom), slicer memilih tepat `cols` frame karakter tunggal secara merata tanpa pernah menggabungkan 2 karakter ke 1 frame.
 - **Hasil**: Re-slicing langsung pada `c19d14519e/raw_sheet.png` mengubah `frame_01.png` dari `387px` (2 karakter) menjadi `141px` (1 karakter bersih), seluruh 16 frame memiliki tinggi konsisten `167–194px`, dan ledakan sihir hijau Frame 6–9 tetap 100% utuh.
+
+### E16 — Verifikasi Playable: 2D Pixel Sandbox Arena di dalam Studio
+- **Tujuan**: Membuktikan secara langsung bahwa sprite sheet yang dihasilkan benar-benar siap pakai dan mulus saat dimainkan di mesin game 2D (*foot-grounding*, transisi state `idle → walk → jump → attack → defense`, dan auto-mirroring arah kiri/kanan).
+- **Implementasi**: Komponen `PixelSandbox.tsx` menggunakan HTML5 Canvas 2D murni (`60fps`, `imageSmoothingEnabled = false`) dengan dunia pixel parallax, 2 platform lompat, *training dummy* interaktif (efek hit-flash, partikel piksel, dan floating damage), kontrol keyboard (`A/D`, `Space`, `J`, `K`) + tombol virtual, serta auto-mapping 5 slot animasi per karakter tersimpan.

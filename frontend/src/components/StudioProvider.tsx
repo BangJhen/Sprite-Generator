@@ -29,8 +29,10 @@ import {
 } from "@/lib/api";
 
 export type FacingDirection = "right" | "left" | "front";
+export type StudioViewMode = "studio" | "sandbox";
 
 interface StudioState {
+  viewMode: StudioViewMode;
   file: File | null;
   previewUrl: string | null;
   selectedCharacter: CharacterRecord | null;
@@ -53,6 +55,7 @@ interface StudioState {
 }
 
 interface StudioActions {
+  setViewMode: (mode: StudioViewMode) => void;
   selectFile: (file: File | null) => void;
   selectCharacter: (character: CharacterRecord | null) => void;
   saveCurrentAsCharacter: (name: string) => Promise<void>;
@@ -100,6 +103,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [models, setModels] = useState<ModelOption[]>(FALLBACK_MODELS);
   const [presets, setPresets] = useState<AnimationPreset[]>(FALLBACK_PRESETS);
 
+  const [viewMode, setViewMode] = useState<StudioViewMode>("studio");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterRecord | null>(null);
@@ -366,6 +370,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<StudioContextValue>(
     () => ({
       state: {
+        viewMode,
         file,
         previewUrl,
         selectedCharacter,
@@ -387,6 +392,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         totalCostUsd,
       },
       actions: {
+        setViewMode,
         selectFile,
         selectCharacter,
         saveCurrentAsCharacter,
@@ -413,6 +419,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       },
     }),
     [
+      viewMode,
       file,
       previewUrl,
       selectedCharacter,

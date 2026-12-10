@@ -3,7 +3,7 @@
 import { useStudio } from "@/components/StudioProvider";
 
 export function TopBar() {
-  const { state, meta } = useStudio();
+  const { state, actions, meta } = useStudio();
   const isOnline = meta.health?.status === "ok";
 
   return (
@@ -32,9 +32,30 @@ export function TopBar() {
             <h1 className="font-pixel text-[14px] font-bold tracking-wide text-[var(--ink-primary)]">
               SPRITE STUDIO
             </h1>
-            <span className="hidden text-[12.5px] text-[var(--ink-secondary)] sm:inline">
-              2D character reference to game sprite sheet
-            </span>
+            <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+              <button
+                type="button"
+                onClick={() => actions.setViewMode("studio")}
+                className={`font-pixel rounded-[4px] px-2.5 py-1 text-[10px] transition-colors ${
+                  state.viewMode === "studio"
+                    ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                    : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                STUDIO
+              </button>
+              <button
+                type="button"
+                onClick={() => actions.setViewMode("sandbox")}
+                className={`font-pixel rounded-[4px] px-2.5 py-1 text-[10px] transition-colors ${
+                  state.viewMode === "sandbox"
+                    ? "border border-[var(--border-ink)] bg-[var(--accent-primary)] text-white shadow-[1px_1px_0px_#18181b]"
+                    : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                PLAY SANDBOX
+              </button>
+            </div>
           </div>
         </div>
 
