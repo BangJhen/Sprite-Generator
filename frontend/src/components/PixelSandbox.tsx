@@ -353,9 +353,6 @@ export function PixelSandbox() {
       const wobbleX = dummy.wobble > 0 ? Math.round(Math.sin(dummy.wobble * 48) * 5) : 0;
       const dx = DUMMY.x + wobbleX;
       const dy = DUMMY.y;
-      // Shadow
-      ctx.fillStyle = "rgba(24,24,27,0.22)";
-      ctx.fillRect(dx - 16, dy - 3, 32, 5);
       // Wooden post
       ctx.fillStyle = "#18181b";
       ctx.fillRect(dx - 5, dy - 62, 10, 62);
@@ -493,12 +490,6 @@ export function PixelSandbox() {
       ctx.imageSmoothingEnabled = false;
       drawPixelWorld(dt);
 
-      // Character ground shadow
-      const shadowScale = Math.max(0.4, 1 - (GROUND_Y - player.y) / 260);
-      ctx.fillStyle = "rgba(24,24,27,0.22)";
-      const sw = Math.round(44 * shadowScale);
-      ctx.fillRect(Math.round(player.x - sw / 2), Math.round(player.y - 3), sw, 6);
-
       // Defense pixel aura ring
       if (player.action === "defense") {
         ctx.strokeStyle = "#38bdf8";
@@ -531,10 +522,18 @@ export function PixelSandbox() {
           const nativeDir = clip.facing === "left" ? -1 : 1;
           const needFlip = player.facing !== nativeDir;
 
+          // Offset by ~8% bottom padding from sheet_slicer so feet sit flush on the ground line
+          const bottomPadOffset = Math.round(drawH * 0.085);
           ctx.save();
           ctx.translate(Math.round(player.x), Math.round(player.y));
           if (needFlip) ctx.scale(-1, 1);
-          ctx.drawImage(frameImg, Math.round(-drawW / 2), Math.round(-drawH + 6), drawW, drawH);
+          ctx.drawImage(
+            frameImg,
+            Math.round(-drawW / 2),
+            Math.round(-drawH + bottomPadOffset),
+            drawW,
+            drawH
+          );
           ctx.restore();
         }
       } else {
