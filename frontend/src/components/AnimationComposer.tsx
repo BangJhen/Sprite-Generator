@@ -5,7 +5,7 @@ import {
   useStudio,
   type FacingDirection,
 } from "@/components/StudioProvider";
-import type { BodyType, PresetCategory } from "@/lib/api";
+import type { BodyType, FrameCountOption, PresetCategory } from "@/lib/api";
 
 const FACING_OPTIONS: { value: FacingDirection; label: string }[] = [
   { value: "right", label: "Right" },
@@ -16,6 +16,12 @@ const FACING_OPTIONS: { value: FacingDirection; label: string }[] = [
 const BODY_OPTIONS: { value: BodyType; label: string }[] = [
   { value: "auto", label: "Auto" },
   { value: "non_humanoid", label: "Non-humanoid" },
+];
+
+const FRAME_OPTIONS: { value: FrameCountOption; label: string; grid: string }[] = [
+  { value: 8, label: "8F", grid: "4×2" },
+  { value: 12, label: "12F", grid: "4×3" },
+  { value: 16, label: "16F", grid: "4×4" },
 ];
 
 export function AnimationComposer() {
@@ -100,7 +106,7 @@ export function AnimationComposer() {
             Animation prompt
           </label>
           <span className="font-pixel rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[9px] text-[var(--ink-secondary)]">
-            4×2 GRID · 8F
+            {FRAME_OPTIONS.find((f) => f.value === state.frameCount)?.grid ?? "4×2"} GRID · {state.frameCount}F
           </span>
         </div>
 
@@ -201,6 +207,36 @@ export function AnimationComposer() {
         </p>
       </div>
 
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+            Frames (smoothness)
+          </span>
+          <span className="text-[11px] text-[var(--ink-secondary)]">
+            Same API cost · 1 call
+          </span>
+        </div>
+        <div className="grid grid-cols-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+          {FRAME_OPTIONS.map((opt) => {
+            const active = state.frameCount === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => actions.setFrameCount(opt.value)}
+                className={`rounded-[4px] py-1.5 font-mono text-[12px] font-medium transition-colors ${
+                  active
+                    ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                    : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {opt.label} ({opt.grid})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div>
           <span className="mb-1.5 block text-[13px] font-medium text-[var(--ink-primary)]">
@@ -267,10 +303,10 @@ export function AnimationComposer() {
         type="button"
         disabled={!meta.canGenerate}
         onClick={() => void actions.generate()}
-        className="pixel-btn-primary font-pixel flex h-11 w-full items-center justify-center rounded-md px-4 text-[12px] font-bold tracking-wide disabled:cursor-not-allowed"
+        className="pixel-btn-primary font-pixel flex h-11 w-full items-center justify-center rounded-md bg-[var(--accent-primary)] px-4 text-[12px] font-bold tracking-wide text-white disabled:cursor-not-allowed disabled:bg-[#93c5fd] disabled:text-white"
       >
         {state.isGenerating
-          ? `GENERATING (${state.elapsedSeconds}S)...`
+          ? `GENERATING ${state.frameCount}F (${state.elapsedSeconds}S)...`
           : "GENERATE SPRITE SHEET"}
       </button>
     </section>

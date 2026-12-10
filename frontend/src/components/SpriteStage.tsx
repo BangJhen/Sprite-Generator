@@ -85,7 +85,7 @@ export function SpriteStage() {
           ))}
         </div>
         <p className="font-pixel text-[13px] font-bold text-[var(--ink-primary)]">
-          RENDERING 8 FRAMES...
+          RENDERING {state.frameCount} FRAMES...
         </p>
         <p className="mt-1.5 font-mono text-[12px] text-[var(--ink-secondary)]">
           {state.elapsedSeconds}s elapsed · slicing &amp; foot-anchoring locally
@@ -153,7 +153,7 @@ export function SpriteStage() {
                     : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 }`}
               >
-                {t.label}
+                {t.id === "frames" ? `Frames (${result.frame_count})` : t.label}
               </button>
             );
           })}
@@ -367,7 +367,7 @@ export function SpriteStage() {
                         : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                     }`}
                   >
-                    {t.label}
+                    {t.id === "frames" ? `Frames (${result.frame_count})` : t.label}
                   </button>
                 );
               })}

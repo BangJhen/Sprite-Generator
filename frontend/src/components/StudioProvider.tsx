@@ -19,6 +19,7 @@ import {
   requestSpriteGeneration,
   type AnimationPreset,
   type BodyType,
+  type FrameCountOption,
   type GenerateResult,
   type HealthResponse,
   type ModelOption,
@@ -35,6 +36,7 @@ interface StudioState {
   facing: FacingDirection;
   bodyType: BodyType;
   fps: number;
+  frameCount: FrameCountOption;
   isGenerating: boolean;
   isMirroring: boolean;
   elapsedSeconds: number;
@@ -52,6 +54,7 @@ interface StudioActions {
   setFacing: (dir: FacingDirection) => void;
   setBodyType: (bodyType: BodyType) => void;
   setFps: (fps: number) => void;
+  setFrameCount: (count: FrameCountOption) => void;
   generate: () => Promise<void>;
   mirrorCurrent: () => Promise<void>;
   selectHistoryItem: (item: GenerateResult) => void;
@@ -98,6 +101,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [facing, setFacing] = useState<FacingDirection>("right");
   const [bodyType, setBodyType] = useState<BodyType>("auto");
   const [fps, setFps] = useState<number>(10);
+  const [frameCount, setFrameCount] = useState<FrameCountOption>(8);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isMirroring, setIsMirroring] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
@@ -193,6 +197,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         facing,
         bodyType,
         fps,
+        frameCount,
         label,
       });
       setResult(data);
@@ -209,7 +214,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
       setIsGenerating(false);
     }
-  }, [file, prompt, isGenerating, activePresetId, selectedModel, facing, bodyType, fps]);
+  }, [file, prompt, isGenerating, activePresetId, selectedModel, facing, bodyType, fps, frameCount]);
 
   const mirrorCurrent = useCallback(async () => {
     if (!result || isMirroring || isGenerating) return;
@@ -236,6 +241,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setFacing(item.facing);
     setBodyType(item.body_type ?? "auto");
     setFps(item.fps);
+    if (item.frame_count === 8 || item.frame_count === 12 || item.frame_count === 16) {
+      setFrameCount(item.frame_count);
+    }
 
     // Load saved reference image back into the uploader so user can inspect or re-generate
     fetch(assetUrl(item.reference_url))
@@ -276,6 +284,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         facing,
         bodyType,
         fps,
+        frameCount,
         isGenerating,
         isMirroring,
         elapsedSeconds,
@@ -292,6 +301,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setFacing,
         setBodyType,
         setFps,
+        setFrameCount,
         generate,
         mirrorCurrent,
         selectHistoryItem,
@@ -315,6 +325,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       facing,
       bodyType,
       fps,
+      frameCount,
       isGenerating,
       isMirroring,
       elapsedSeconds,

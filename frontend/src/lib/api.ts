@@ -11,6 +11,7 @@ export interface ModelOption {
 }
 
 export type BodyType = "auto" | "non_humanoid";
+export type FrameCountOption = 8 | 12 | 16;
 export type PresetCategory = "general" | "non_humanoid" | "weapon";
 
 export interface AnimationPreset {
@@ -215,6 +216,7 @@ export async function requestSpriteGeneration(params: {
   facing: "right" | "left" | "front";
   bodyType: BodyType;
   fps: number;
+  frameCount: FrameCountOption;
   label: string;
 }): Promise<GenerateResult> {
   const form = new FormData();
@@ -225,6 +227,7 @@ export async function requestSpriteGeneration(params: {
   form.append("facing", params.facing);
   form.append("body_type", params.bodyType);
   form.append("fps", String(params.fps));
+  form.append("frame_count", String(params.frameCount));
   form.append("label", params.label);
 
   const res = await fetch(`${API_BASE}/api/generate`, {

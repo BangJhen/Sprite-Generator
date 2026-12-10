@@ -127,6 +127,13 @@ class BackendApiTests(unittest.TestCase):
         )
         self.assertEqual(resp.status_code, 400)
 
+        bad_frames = self.client.post(
+            "/api/generate",
+            files={"image": ("hero.png", buf.getvalue(), "image/png")},
+            data={"prompt": "run", "facing": "right", "fps": "10", "frame_count": "24"},
+        )
+        self.assertEqual(bad_frames.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

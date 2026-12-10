@@ -27,6 +27,12 @@ ALLOWED_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
 ALLOWED_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
 
+FRAME_GRID_MAP: dict[int, tuple[int, int]] = {
+    8: (4, 2),
+    12: (4, 3),
+    16: (4, 4),
+}
+
 MODEL_CATALOG: list[dict[str, Any]] = [
     {
         "id": "google/flash-image-2.5",

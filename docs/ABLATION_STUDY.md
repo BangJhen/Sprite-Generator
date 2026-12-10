@@ -20,6 +20,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E08** | Prompting Anatomi | Tanpa *Anatomy Lock* vs **`body_type="non_humanoid"`** | Mencegah halusinasi kaki manusia | Konsisten | Sesuai siluet non-humanoid (hover/squash) | \$0.000 overhead | **Aktif (Default + Toggle)** |
 | **E09** | Kategorisasi Preset | Flat 5 preset vs **3 Kategori (24 Preset: General / Non-humanoid / Weapon)** | Tidak memaksa senjata tak ada | Konsisten | Sesuai tipe karakter & aset | \$0.000 overhead | **Aktif** |
 | **E10** | Efisiensi Biaya | Tanpa cache/mirror vs **SHA-256 Cache + Local Mirror + 512px Downscale** | Identik 100% | Identik 100% (*FLIP_LEFT_RIGHT*) | Sama + 2 arah gratis | **\$0.000 (hit/mirror)** | **Aktif** |
+| **E11** | Densitas Grid Frame | Tetap 8F (`4×2`) vs **Konfigurabel `8F` (`4×2`) / `12F` (`4×3`) / `16F` (`4×4`)** | Konsisten (8–12F terbaik) | Tajam hingga 16F (~316×212px/sel) | Lebih mulus pada 12F & 16F | **\$0.039 (tetap 1 call)** | **Aktif** |
 
 ---
 
@@ -89,3 +90,11 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   3. **Zero-Cost Local Mirror (`POST /api/history/{job_id}/mirror`)**: arah `Right` ↔ `Left` dibalik di CPU via `FLIP_LEFT_RIGHT` dalam < 0,2 dtk → **\$0.00 (hemat 50% untuk aset 2 arah)**.
   4. **Auto-Downscale Referensi (maks 512px)**: memperkecil payload Base64 & token input sebelum dikirim ke API.
   5. **Real-Time Cost Tracking**: agregasi `total_cost_usd` di SQLite dan `TopBar`.
+
+### E11 — Ablasi Densitas Grid Frame (8 / 12 / 16 Frame dalam 1 Panggilan API)
+- **Hipotesis**: Meningkatkan jumlah baris grid dari `4×2` (8 frame) menjadi `4×3` (12 frame) atau `4×4` (16 frame) pada kanvas `1264×848` menghasilkan animasi yang lebih halus tanpa menambah biaya panggilan API.
+- **Analisis Trade-off Resolusi per Sel**:
+  - **8 frame (`4×2`)**: ~316×424 px/sel — ketajaman detail piksel & konsistensi tertinggi (default).
+  - **12 frame (`4×3`)**: ~316×282 px/sel — keseimbangan optimal untuk animasi lebih halus (*smooth*).
+  - **16 frame (`4×4`)**: ~316×212 px/sel — batas maksimum praktis dalam 1 panggilan API; di atas 16 frame, ukuran sel turun <170px sehingga detail wajah/piksel terdegradasi dan model rawan salah hitung sel grid.
+- **Keputusan**: Mengaktifkan pemilih **Frames (`8F` | `12F` | `16F`)** di backend (`FRAME_GRID_MAP`) dan UI, ikut dimasukkan ke `cache_key` SHA-256, dengan biaya konstan **\$0.039** (1 panggilan API).

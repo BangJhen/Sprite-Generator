@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 
 from sprite_generator.sheet_generator import generate_and_slice_sprite_sheet
 
-from ..core.config import get_model_cost
+from ..core.config import FRAME_GRID_MAP, get_model_cost
 from ..db.sqlite import find_history_by_cache_key, get_history, insert_history
 from ..schemas.sprite import BodyType, FacingDirection, GenerateResponse
 from .storage import (
@@ -34,10 +34,13 @@ def compute_cache_key(
     provider: str,
     facing: str,
     body_type: str,
+    frame_count: int = 8,
 ) -> str:
     h = hashlib.sha256()
     h.update(image_bytes)
-    h.update(f"|{prompt.strip()}|{model}|{provider}|{facing}|{body_type}".encode("utf-8"))
+    h.update(
+        f"|{prompt.strip()}|{model}|{provider}|{facing}|{body_type}|{frame_count}".encode("utf-8")
+    )
     return h.hexdigest()
 
 
@@ -52,9 +55,11 @@ def run_sprite_generation(
     body_type: BodyType = "auto",
     fps: int,
     label: str,
+    frame_count: int = 8,
     force_regenerate: bool = False,
 ) -> GenerateResponse:
     """Persist reference image, return cached hit ($0) when available, else generate + save."""
+    cols, rows = FRAME_GRID_MAP.get(frame_count, (4, 2))
     clean_prompt = prompt.strip()
     cache_key = compute_cache_key(
         image_bytes=image_bytes,
@@ -63,6 +68,7 @@ def run_sprite_generation(
         provider=provider,
         facing=facing,
         body_type=body_type,
+        frame_count=frame_count,
     )
 
     if not force_regenerate:
@@ -86,8 +92,8 @@ def run_sprite_generation(
         job_dir,
         provider=provider,
         model=model,
-        cols=4,
-        rows=2,
+        cols=cols,
+        rows=rows,
         facing=facing,
         body_type=body_type,
         label=safe_label,
