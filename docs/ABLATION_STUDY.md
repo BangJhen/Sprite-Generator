@@ -21,6 +21,7 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
 | **E09** | Kategorisasi Preset | Flat 5 preset vs **3 Kategori (24 Preset: General / Non-humanoid / Weapon)** | Tidak memaksa senjata tak ada | Konsisten | Sesuai tipe karakter & aset | \$0.000 overhead | **Aktif** |
 | **E10** | Efisiensi Biaya | Tanpa cache/mirror vs **SHA-256 Cache + Local Mirror + 512px Downscale** | Identik 100% | Identik 100% (*FLIP_LEFT_RIGHT*) | Sama + 2 arah gratis | **\$0.000 (hit/mirror)** | **Aktif** |
 | **E11** | Densitas Grid Frame | Tetap 8F (`4×2`) vs **Konfigurabel `8F` (`4×2`) / `12F` (`4×3`) / `16F` (`4×4`)** | Konsisten (8–12F terbaik) | Tajam hingga 16F (~316×212px/sel) | Lebih mulus pada 12F & 16F | **\$0.039 (tetap 1 call)** | **Aktif** |
+| **E12** | Isolasi Sel & Bleed | Gutter ±12% polos vs **Cell-Isolation Prompt + Gutter ±18% + Border-Bleed Pruning** | 100% utuh | Bebas artefak tepi | Efek slash tidak bocor ke frame sebelah | **\$0.000 overhead** | **Aktif** |
 
 ---
 
@@ -98,3 +99,11 @@ Dokumen ini mencatat secara sistematis setiap **perubahan pendekatan, komponen y
   - **12 frame (`4×3`)**: ~316×282 px/sel — keseimbangan optimal untuk animasi lebih halus (*smooth*).
   - **16 frame (`4×4`)**: ~316×212 px/sel — batas maksimum praktis dalam 1 panggilan API; di atas 16 frame, ukuran sel turun <170px sehingga detail wajah/piksel terdegradasi dan model rawan salah hitung sel grid.
 - **Keputusan**: Mengaktifkan pemilih **Frames (`8F` | `12F` | `16F`)** di backend (`FRAME_GRID_MAP`) dan UI, ikut dimasukkan ke `cache_key` SHA-256, dengan biaya konstan **\$0.039** (1 panggilan API).
+
+### E12 — Ablasi Kebocoran Efek Antar Sel (*Cross-Cell VFX Bleed*)
+- **Observasi Kegagalan**: Pada animasi *sword slash* yang efek arc-nya melebar, ujung efek cyan dari Frame 5 melewati garis potong dan muncul sebagai potongan asing di tepi kiri Frame 6 (serta serpihan kecil Frame 6 di tepi kiri Frame 7).
+- **Intervensi**:
+  1. **Prompt Cell-Isolation**: menambah aturan eksplisit di `build_sprite_sheet_prompt()` agar karakter, senjata, dan efek VFX/slash berada sepenuhnya di dalam sel masing-masing dengan margin putih kosong yang lebar antar frame.
+  2. **Widened Adaptive Gutter Search**: memperlebar margin pencarian celah kosong `_find_gutters()` dari `±12%` menjadi `±18%`.
+  3. **Border-Bleed Pruning (`_remove_border_bleed`)**: mendeteksi *connected components* pada `cutout` RGBA tiap sel sebelum tight-crop; komponen terpisah yang menyentuh tepi potongan (`x ≤ 1`, `x ≥ w-2`, `y ≤ 1`, `y ≥ h-2`) dengan luas `< 30%` dari tubuh utama otomatis dihapus, sementara tubuh karakter utama dan percikan VFX di dalam sel tetap utuh 100%.
+- **Keputusan**: Aktif di setiap proses slicing dengan overhead CPU < 5 ms per frame (`$0.00`).

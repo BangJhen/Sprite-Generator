@@ -59,7 +59,9 @@ def build_sprite_sheet_prompt(
         f"showing the character performing: {action}, facing {facing}. "
         f"{anatomy_rule} "
         f"Layout rules: {cols} columns x {rows} rows of evenly spaced frames reading left-to-right, "
-        f"top-to-bottom; pure solid white background (#FFFFFF); no grid lines, no borders, "
+        f"top-to-bottom; pure solid white background (#FFFFFF); keep every character, weapon, and "
+        f"slash or VFX arc strictly inside its own cell with wide empty white margin between adjacent "
+        f"frames so nothing bleeds or overlaps into a neighboring frame; no grid lines, no borders, "
         f"no numbers, no text labels, no ground shadow."
     )
 

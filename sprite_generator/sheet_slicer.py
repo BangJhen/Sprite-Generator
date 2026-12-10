@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 import json
 import math
 from pathlib import Path
@@ -23,7 +24,7 @@ def _find_gutters(sheet_rgba: Image.Image, count: int, axis: int, tol: int = 28)
     density = fg.sum(axis=0 if axis == 1 else 1)
     total = sheet_rgba.width if axis == 1 else sheet_rgba.height
     splits = [0]
-    margin = max(4, round(total / count * 0.12))
+    margin = max(4, round(total / count * 0.18))
     for i in range(1, count):
         nominal = round(i * total / count)
         lo, hi = max(1, nominal - margin), min(total - 1, nominal + margin)
@@ -31,6 +32,48 @@ def _find_gutters(sheet_rgba: Image.Image, count: int, axis: int, tol: int = 28)
         splits.append(best)
     splits.append(total)
     return splits
+
+
+def _remove_border_bleed(cell_cutout: Image.Image, max_area_ratio: float = 0.30) -> Image.Image:
+    """Erase disconnected foreign fragments (e.g. neighbor slash bleed) touching cell cut borders."""
+    arr = np.array(cell_cutout.convert("RGBA"))
+    alpha = arr[:, :, 3] > 16
+    h, w = alpha.shape
+    if not alpha.any():
+        return cell_cutout
+
+    visited = np.zeros((h, w), dtype=bool)
+    components: list[tuple[int, bool, list[tuple[int, int]]]] = []
+
+    ys, xs = np.nonzero(alpha)
+    for sy, sx in zip(ys.tolist(), xs.tolist()):
+        if visited[sy, sx]:
+            continue
+        q: deque[tuple[int, int]] = deque([(sy, sx)])
+        visited[sy, sx] = True
+        pixels: list[tuple[int, int]] = []
+        touches_border = False
+        while q:
+            cy, cx = q.popleft()
+            pixels.append((cy, cx))
+            if cx <= 1 or cx >= w - 2 or cy <= 1 or cy >= h - 2:
+                touches_border = True
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < h and 0 <= nx < w and alpha[ny, nx] and not visited[ny, nx]:
+                    visited[ny, nx] = True
+                    q.append((ny, nx))
+        components.append((len(pixels), touches_border, pixels))
+
+    if len(components) <= 1:
+        return cell_cutout
+
+    main_area = max(c[0] for c in components)
+    cleaned = arr.copy()
+    for area, touches_border, pixels in components:
+        if touches_border and area < main_area * max_area_ratio:
+            for py, px in pixels:
+                cleaned[py, px, 3] = 0
+    return Image.fromarray(cleaned, mode="RGBA")
 
 
 def slice_sprite_sheet(
@@ -62,7 +105,9 @@ def slice_sprite_sheet(
             cell = row_band.crop((x_splits[c], 0, x_splits[c + 1], row_band.height))
             try:
                 res = extract_character(cell, method="auto", tolerance=bg_tolerance)
-                extracted.append(res.cropped)
+                cleaned = _remove_border_bleed(res.cutout)
+                bbox = cleaned.getbbox()
+                extracted.append(cleaned.crop(bbox) if bbox else res.cropped)
             except Exception:
                 # Fallback if cell is empty or faint: keep transparent placeholder.
                 extracted.append(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))

@@ -9,10 +9,27 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from sprite_generator.sheet_slicer import slice_sprite_sheet
+from sprite_generator.sheet_slicer import _remove_border_bleed, slice_sprite_sheet
 
 
 class SheetSlicerTests(unittest.TestCase):
+    def test_remove_border_bleed_prunes_edge_sliver_and_keeps_interior_fx(self) -> None:
+        cell = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+        d = ImageDraw.Draw(cell)
+        # Main character body in center (large component)
+        d.rectangle((35, 25, 65, 90), fill=(40, 80, 180, 255))
+        # Foreign slash sliver touching left cut border x=0..6
+        d.rectangle((0, 30, 6, 55), fill=(0, 240, 255, 255))
+        # Intentional interior spark not touching cut borders
+        d.rectangle((74, 42, 78, 46), fill=(0, 240, 255, 255))
+
+        cleaned = _remove_border_bleed(cell)
+        # Left border bleed must be completely transparent
+        self.assertEqual(cleaned.getpixel((2, 40))[3], 0)
+        # Main body and interior spark must remain intact
+        self.assertEqual(cleaned.getpixel((50, 50))[3], 255)
+        self.assertEqual(cleaned.getpixel((76, 44))[3], 255)
+
     def test_slice_4x2_sheet_produces_aligned_frames_and_atlas(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
