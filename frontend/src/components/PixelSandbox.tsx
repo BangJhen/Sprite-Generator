@@ -118,6 +118,7 @@ export function PixelSandbox() {
   );
 
   const [slotOverrides, setSlotOverrides] = useState<Partial<Record<ActionSlot, string>>>({});
+  const [slotFlipped, setSlotFlipped] = useState<Partial<Record<ActionSlot, boolean>>>({});
 
   const activeSlots: Record<ActionSlot, string> = useMemo(
     () => ({
@@ -134,9 +135,13 @@ export function PixelSandbox() {
   const keysRef = useRef<Record<string, boolean>>({});
   const virtualActionRef = useRef<ActionSlot | null>(null);
   const scaleRef = useRef<number>(spriteScale);
+  const flippedRef = useRef<Partial<Record<ActionSlot, boolean>>>(slotFlipped);
   useEffect(() => {
     scaleRef.current = spriteScale;
   }, [spriteScale]);
+  useEffect(() => {
+    flippedRef.current = slotFlipped;
+  }, [slotFlipped]);
 
   // Preload HTMLImageElement arrays for every assigned slot
   useEffect(() => {
@@ -513,9 +518,10 @@ export function PixelSandbox() {
           const drawH = targetH;
           const drawW = Math.round((frameImg.naturalWidth / frameImg.naturalHeight) * drawH);
 
-          // Flip automatically if desired facing opposes the sheet's native facing
+          // Flip automatically if desired facing opposes the sheet's native facing (plus optional per-slot manual invert)
           const nativeDir = clip.facing === "left" ? -1 : 1;
-          const needFlip = player.facing !== nativeDir;
+          const manualInvert = Boolean(flippedRef.current[player.action]);
+          const needFlip = (player.facing !== nativeDir) !== manualInvert;
 
           // Offset by ~8% bottom padding from sheet_slicer so feet sit flush on the ground line
           const bottomPadOffset = Math.round(drawH * 0.085);
@@ -752,21 +758,37 @@ export function PixelSandbox() {
                   {slot.keyHint}
                 </span>
               </div>
-              <select
-                id={`slot-${slot.id}`}
-                value={activeSlots[slot.id]}
-                onChange={(e) =>
-                  setSlotOverrides((prev) => ({ ...prev, [slot.id]: e.target.value }))
-                }
-                className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
-              >
-                {pool.map((item) => (
-                  <option key={item.job_id} value={item.job_id}>
-                    {item.character_name ? `${item.character_name} · ` : ""}
-                    {item.label} ({item.frame_count}F · {item.facing})
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-1.5">
+                <select
+                  id={`slot-${slot.id}`}
+                  value={activeSlots[slot.id]}
+                  onChange={(e) =>
+                    setSlotOverrides((prev) => ({ ...prev, [slot.id]: e.target.value }))
+                  }
+                  className="min-w-0 flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
+                >
+                  {pool.map((item) => (
+                    <option key={item.job_id} value={item.job_id}>
+                      {item.character_name ? `${item.character_name} · ` : ""}
+                      {item.label} ({item.frame_count}F · {item.facing})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  title="Invert horizontal facing for this slot"
+                  onClick={() =>
+                    setSlotFlipped((prev) => ({ ...prev, [slot.id]: !prev[slot.id] }))
+                  }
+                  className={`shrink-0 rounded-md border px-2 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
+                    slotFlipped[slot.id]
+                      ? "border-[var(--border-ink)] bg-[var(--ink-primary)] text-white"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  ⇄
+                </button>
+              </div>
             </div>
           ))}
         </div>
