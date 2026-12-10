@@ -345,7 +345,7 @@ export function AnimationComposer() {
         type="button"
         disabled={!meta.canGenerate || packPresets.length === 0}
         onClick={() => setShowPackModal(true)}
-        className="pixel-btn-secondary flex h-9 w-full items-center justify-between rounded-md px-3 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-10 w-full items-center justify-between rounded-md border-[1.5px] border-[#18181b] bg-white px-3.5 text-[12px] font-semibold text-[#18181b] shadow-[2px_2px_0px_#d6d3c7] transition-colors hover:bg-[#eceae2] disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span>Generate Starter Pack ({packPresets.length} anims)</span>
         <span className="font-mono text-[11px] text-[var(--ink-secondary)]">

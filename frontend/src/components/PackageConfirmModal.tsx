@@ -57,7 +57,7 @@ export function PackageConfirmModal({
       aria-label="Starter animation package confirmation"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
-      <div className="pixel-card w-full max-w-lg rounded-lg p-5">
+      <div className="w-full max-w-lg rounded-lg border-[1.5px] border-[#18181b] bg-white p-5 shadow-[4px_4px_0px_#18181b]">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <span className="font-pixel rounded-[3px] bg-[#fffbeb] px-1.5 py-0.5 text-[9.5px] font-bold text-[#92400e] border border-[#f59e0b]">
@@ -73,7 +73,7 @@ export function PackageConfirmModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[13px] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]"
+            className="rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-0.5 text-[13px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
           >
             ×
           </button>
@@ -158,7 +158,7 @@ export function PackageConfirmModal({
           <button
             type="button"
             onClick={onClose}
-            className="pixel-btn-secondary rounded-md px-3.5 py-2 text-[12px] font-semibold"
+            className="rounded-md border-[1.5px] border-[#18181b] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#18181b] shadow-[2px_2px_0px_#d6d3c7] hover:bg-[#eceae2]"
           >
             Cancel
           </button>
@@ -166,7 +166,7 @@ export function PackageConfirmModal({
             type="button"
             disabled={runnable.length === 0}
             onClick={handleConfirm}
-            className="pixel-btn-primary rounded-md bg-[var(--accent-primary)] px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+            className="rounded-md border-[1.5px] border-[#18181b] bg-[#2563eb] px-4 py-2 text-[12px] font-semibold text-white shadow-[2px_2px_0px_#18181b] hover:bg-[#1d4ed8] disabled:opacity-50"
           >
             Confirm &amp; Generate ({runnable.length})
           </button>
@@ -202,7 +202,7 @@ export function DuplicateConfirmModal({
       aria-label="Duplicate animation warning"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
-      <div className="pixel-card w-full max-w-md rounded-lg p-5">
+      <div className="w-full max-w-md rounded-lg border-[1.5px] border-[#18181b] bg-white p-5 shadow-[4px_4px_0px_#18181b]">
         <span className="font-pixel rounded-[3px] border border-[#f59e0b] bg-[#fffbeb] px-1.5 py-0.5 text-[9.5px] font-bold text-[#92400e]">
           DUPLICATE WARNING
         </span>
@@ -217,14 +217,14 @@ export function DuplicateConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="pixel-btn-secondary rounded-md px-3.5 py-2 text-[12px] font-semibold"
+            className="rounded-md border-[1.5px] border-[#18181b] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#18181b] shadow-[2px_2px_0px_#d6d3c7] hover:bg-[#eceae2]"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="pixel-btn-primary rounded-md bg-[var(--accent-primary)] px-4 py-2 text-[12px] font-semibold text-white"
+            className="rounded-md border-[1.5px] border-[#18181b] bg-[#2563eb] px-4 py-2 text-[12px] font-semibold text-white shadow-[2px_2px_0px_#18181b] hover:bg-[#1d4ed8]"
           >
             Create as &quot;{nextLabel}&quot;
           </button>
