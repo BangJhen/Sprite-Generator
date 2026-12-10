@@ -12,12 +12,38 @@ const TABS: { id: StageTab; label: string }[] = [
   { id: "strip", label: "Sprite strip" },
 ];
 
+async function downloadAssetFile(url: string, filename: string): Promise<void> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Download failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
+
 export function SpriteStage() {
   const { state, actions } = useStudio();
   const [tab, setTab] = useState<StageTab>("animation");
   const [isPlaying, setIsPlaying] = useState(true);
   const [frameIdx, setFrameIdx] = useState(0);
   const [zoom, setZoom] = useState<1 | 2>(1);
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const handleDownload = async (key: string, path: string, filename: string) => {
+    setDownloading(key);
+    try {
+      await downloadAssetFile(assetUrl(path), filename);
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   const result = state.result;
   const frameCount = result?.frame_count ?? 0;
@@ -217,27 +243,48 @@ export function SpriteStage() {
           Job {result.job_id}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={assetUrl(result.spritesheet_url)}
-            download={`${result.label}_spritesheet.png`}
-            className="rounded-md bg-[var(--ink-primary)] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-black"
+          <button
+            type="button"
+            disabled={downloading === "png"}
+            onClick={() =>
+              void handleDownload(
+                "png",
+                result.spritesheet_url,
+                `${result.label}_spritesheet.png`
+              )
+            }
+            className="rounded-md bg-[var(--ink-primary)] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-black disabled:opacity-60"
           >
-            Download spritesheet.png
-          </a>
-          <a
-            href={assetUrl(result.spritesheet_json_url)}
-            download={`${result.label}_spritesheet.json`}
-            className="rounded-md border border-[var(--border-hairline)] bg-white px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            {downloading === "png" ? "Downloading..." : "Download spritesheet.png"}
+          </button>
+          <button
+            type="button"
+            disabled={downloading === "json"}
+            onClick={() =>
+              void handleDownload(
+                "json",
+                result.spritesheet_json_url,
+                `${result.label}_spritesheet.json`
+              )
+            }
+            className="rounded-md border border-[var(--border-hairline)] bg-white px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            Download JSON
-          </a>
-          <a
-            href={assetUrl(result.preview_gif_url)}
-            download={`${result.label}_preview.gif`}
-            className="rounded-md border border-[var(--border-hairline)] bg-white px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            {downloading === "json" ? "Downloading..." : "Download JSON"}
+          </button>
+          <button
+            type="button"
+            disabled={downloading === "gif"}
+            onClick={() =>
+              void handleDownload(
+                "gif",
+                result.preview_gif_url,
+                `${result.label}_preview.gif`
+              )
+            }
+            className="rounded-md border border-[var(--border-hairline)] bg-white px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            Download GIF
-          </a>
+            {downloading === "gif" ? "Downloading..." : "Download GIF"}
+          </button>
         </div>
       </div>
     </section>
