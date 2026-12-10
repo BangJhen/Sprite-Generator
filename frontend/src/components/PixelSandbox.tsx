@@ -14,25 +14,21 @@ const SLOTS: { id: ActionSlot; label: string; keyHint: string }[] = [
   { id: "defense", label: "Defense", keyHint: "K" },
 ];
 
-const SLOT_KEYWORDS: Record<ActionSlot, string[]> = {
-  idle: ["idle", "hover", "float", "nh_idle", "stand", "breath"],
-  walk: ["walk", "run", "glide", "bounce", "nh_move", "dash", "stride"],
-  jump: ["jump", "hop", "boost", "nh_hop", "leap"],
-  attack: [
-    "slash",
-    "attack",
-    "punch",
-    "kick",
-    "shoot",
-    "rifle",
-    "bow",
-    "magic",
-    "cast",
-    "pulse",
-    "tackle",
-    "nh_pulse",
-  ],
-  defense: ["block", "defense", "guard", "shield", "nh_guard", "crouch"],
+const SLOT_LABEL_REGEX: Record<ActionSlot, RegExp> = {
+  idle: /(^|[_\s-])(idle|nh_idle|hover|float|breath)([_\s-(]|$)/i,
+  walk: /(^|[_\s-])(walk|run|side_run|nh_move|glide|dash|stride)([_\s-(]|$)/i,
+  jump: /(^|[_\s-])(jump|nh_hop|hop|boost|leap)([_\s-(]|$)/i,
+  attack:
+    /(^|[_\s-])(punch|kick|sword_slash|slash|attack|shoot|rifle_shoot|rifle|bow_shot|bow|magic_cast|magic|cast|nh_pulse|pulse|tackle)([_\s-(]|$)/i,
+  defense: /(^|[_\s-])(block|defense|guard|shield|nh_guard|crouch)([_\s-(]|$)/i,
+};
+
+const SLOT_PROMPT_REGEX: Record<ActionSlot, RegExp> = {
+  idle: /\b(breathing idle|hovering|floating idle)\b/i,
+  walk: /\b(walking cycle|running cycle|forward travel|forward glide)\b/i,
+  jump: /\b(jump sequence|airborne jump|upward jump)\b/i,
+  attack: /\b(sword slash|punch attack|front kick|firing muzzle|magic spell|energy pulse)\b/i,
+  defense: /\b(defensive guard|braced guard|defensive brace|crouch and duck)\b/i,
 };
 
 interface LoadedClip {
@@ -76,12 +72,28 @@ function pickBestJobForSlot(
   items: GenerateResult[],
   slot: ActionSlot
 ): string {
-  const keys = SLOT_KEYWORDS[slot];
-  for (const item of items) {
-    const hay = `${item.label} ${item.prompt}`.toLowerCase();
-    if (keys.some((k) => hay.includes(k))) {
-      return item.job_id;
-    }
+  const labelRx = SLOT_LABEL_REGEX[slot];
+  // 1. Prefer exact label match (and prefer non-mirrored / right-facing base animation first)
+  const labelMatches = items.filter((item) => labelRx.test(item.label));
+  if (labelMatches.length > 0) {
+    const preferred =
+      labelMatches.find((m) => m.facing === "right" && m.source !== "mirror") ??
+      labelMatches.find((m) => m.facing === "right") ??
+      labelMatches[0];
+    return preferred.job_id;
+  }
+
+  // 2. Fallback to strict multi-word prompt regex (avoids matching "stand"/"crouch" inside "victory")
+  const promptRx = SLOT_PROMPT_REGEX[slot];
+  const promptMatch = items.find((item) => promptRx.test(item.prompt));
+  if (promptMatch) {
+    return promptMatch.job_id;
+  }
+
+  // 3. Final fallback: prefer idle animation instead of random newest item (like victory)
+  if (slot !== "idle") {
+    const idleFallback = items.find((item) => SLOT_LABEL_REGEX.idle.test(item.label));
+    if (idleFallback) return idleFallback.job_id;
   }
   return items[0]?.job_id ?? "";
 }
@@ -90,7 +102,13 @@ export function PixelSandbox() {
   const { state } = useStudio();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [selectedCharId, setSelectedCharId] = useState<string>("all");
+  const [selectedCharId, setSelectedCharId] = useState<string>(
+    () =>
+      state.selectedCharacter?.character_id ??
+      state.result?.character_id ??
+      state.characters[0]?.character_id ??
+      "all"
+  );
   const [spriteScale, setSpriteScale] = useState<number>(1.15);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [hudState, setHudState] = useState<{
