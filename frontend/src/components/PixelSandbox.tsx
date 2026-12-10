@@ -199,6 +199,7 @@ export function PixelSandbox() {
   const [rigTab, setRigTab] = useState<"player" | "enemy">("player");
   const [spriteScale, setSpriteScale] = useState<number>(1.15);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isStarted, setIsStarted] = useState<boolean>(false);
 
   const [hudState, setHudState] = useState<{
     action: PlayerSlot;
@@ -304,6 +305,7 @@ export function PixelSandbox() {
   const flippedRef = useRef<Partial<Record<PlayerSlot, boolean>>>(slotFlipped);
   const enemyFlippedRef = useRef<Partial<Record<EnemySlot, boolean>>>(enemyFlipped);
   const hasEnemyActorRef = useRef<boolean>(enemyCharId !== "dummy");
+  const isStartedRef = useRef<boolean>(isStarted);
 
   useEffect(() => {
     scaleRef.current = spriteScale;
@@ -316,6 +318,10 @@ export function PixelSandbox() {
   useEffect(() => {
     enemyFlippedRef.current = enemyFlipped;
   }, [enemyFlipped]);
+
+  useEffect(() => {
+    isStartedRef.current = isStarted;
+  }, [isStarted]);
 
   useEffect(() => {
     hasEnemyActorRef.current = enemyCharId !== "dummy";
@@ -355,6 +361,12 @@ export function PixelSandbox() {
       if (k === "r" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         resetQueueRef.current = true;
+        setIsStarted(false);
+        return;
+      }
+      if (k === "enter" && !isStartedRef.current) {
+        e.preventDefault();
+        setIsStarted(true);
         return;
       }
       if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
@@ -683,11 +695,26 @@ export function PixelSandbox() {
       const enemyIsActor = hasEnemyActorRef.current;
       const enemyAlive = !enemyIsActor || enemy.hp > 0;
       const playerAlive = player.hp > 0;
+      const fightStarted = isStartedRef.current;
 
       if (enemy.flash > 0) enemy.flash = Math.max(0, enemy.flash - dt);
       if (enemy.wobble > 0) enemy.wobble = Math.max(0, enemy.wobble - dt);
       if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
 
+      if (!fightStarted) {
+        player.vx = 0;
+        enemy.vx = 0;
+        if (player.action !== "idle") {
+          player.action = "idle";
+          player.animTime = 0;
+        }
+        if (enemy.action !== "idle") {
+          enemy.action = "idle";
+          enemy.animTime = 0;
+        }
+        player.animTime += dt;
+        if (enemyIsActor) enemy.animTime += dt;
+      } else {
       // --- PLAYER UPDATE ---
       if (!playerAlive) {
         player.vx *= 0.78;
@@ -896,6 +923,7 @@ export function PixelSandbox() {
         enemy.x = Math.max(48, Math.min(WORLD_W - 48, enemy.x + enemy.vx * dt));
         enemy.animTime += dt;
       }
+      }
 
       // --- RENDER WORLD & ACTORS ---
       ctx.imageSmoothingEnabled = false;
@@ -1097,8 +1125,20 @@ export function PixelSandbox() {
             </label>
             <button
               type="button"
+              onClick={() => setIsStarted((prev) => !prev)}
+              className={
+                isStarted
+                  ? "rounded border-[1.5px] border-[#18181b] bg-[#fffbeb] px-2.5 py-1 font-sans text-[11.5px] font-semibold text-[#92400e] hover:bg-[#fef3c7]"
+                  : "rounded border-[1.5px] border-[#18181b] bg-[#16a34a] px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white hover:bg-[#15803d]"
+              }
+            >
+              {isStarted ? "Pause" : "▶ Start"}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 resetQueueRef.current = true;
+                setIsStarted(false);
               }}
               className="rounded border-[1.5px] border-[#18181b] bg-white px-2.5 py-1 font-sans text-[11.5px] font-semibold text-[#18181b] hover:bg-[#eceae2]"
             >
@@ -1121,8 +1161,8 @@ export function PixelSandbox() {
         <div
           className={
             isFullscreen
-              ? "flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#18181b]"
-              : "bg-[#cfe9ff]"
+              ? "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#18181b]"
+              : "relative bg-[#cfe9ff]"
           }
         >
           <canvas
@@ -1135,6 +1175,27 @@ export function PixelSandbox() {
                 : "pixelated block h-auto w-full"
             }
           />
+          {!isStarted ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/25 p-4 text-center">
+              <div className="rounded-lg border-[1.5px] border-[#18181b] bg-white px-6 py-4 shadow-[4px_4px_0px_#18181b]">
+                <p className="font-pixel text-[13px] font-bold text-[#18181b]">
+                  {enemyCharId !== "dummy"
+                    ? `READY: P1 VS ${enemyCharObj?.name.toUpperCase() ?? "ENEMY"}`
+                    : "SANDBOX ARENA READY"}
+                </p>
+                <p className="mt-1 text-[12px] text-[#57534e]">
+                  Check your animation bindings on the right, then press Start.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsStarted(true)}
+                  className="font-pixel mt-3 rounded-md border-[1.5px] border-[#18181b] bg-[#16a34a] px-5 py-2 text-[12px] font-bold text-white shadow-[2px_2px_0px_#18181b] hover:bg-[#15803d]"
+                >
+                  ▶ START FIGHT (ENTER)
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-[var(--border-ink)] bg-[var(--bg-canvas)] px-4 py-2.5">
@@ -1324,6 +1385,7 @@ export function PixelSandbox() {
                 onChange={(e) => {
                   setEnemyCharId(e.target.value);
                   setEnemyOverrides({});
+                  setIsStarted(false);
                 }}
                 className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent-primary)]"
               >
