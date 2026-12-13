@@ -128,6 +128,36 @@ class SheetSlicerTests(unittest.TestCase):
             with Image.open(out_dir / "preview.gif") as gif:
                 self.assertEqual(getattr(gif, "n_frames", 1), 8)
 
+    def test_vfx_burst_particles_chain_to_emitting_character_not_next_frame(self) -> None:
+        """Multi-particle VFX bursts extending toward the next frame must stay with the emitter."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            raw_path = tmp_path / "raw_sheet.png"
+            sheet = Image.new("RGB", (400, 120), (255, 255, 255))
+            d = ImageDraw.Draw(sheet)
+            # 4 character bodies in a 1-row 4-col sheet
+            # Char 0 at x=15..45, Char 1 at x=130..160 (shifted right so its particles reach toward Char 1)
+            bodies = [(15, 45), (130, 160), (220, 250), (320, 350)]
+            for x0, x1 in bodies:
+                d.rectangle((x0, 20, x1, 100), fill=(40, 80, 160))
+            # Char 0 emits a chain of 3 brown dust puffs extending right:
+            # Puff A (x=52..60) is 7px from Char 0, Puff B (x=68..76), Puff C (x=84..94)
+            # Notice Puff C (mid=89) is 36px from Char 1 (130) vs 44px from Char 0 (45),
+            # so 1D body-only distance would leak Puff C to Char 1, but 2D chaining keeps all 3 on Char 0.
+            for px0, px1 in ((52, 60), (68, 76), (84, 94)):
+                d.rectangle((px0, 35, px1, 45), fill=(150, 110, 80))
+            sheet.save(raw_path)
+
+            out_dir = tmp_path / "sliced"
+            slice_sprite_sheet(raw_path, out_dir, cols=4, rows=1, label="punch", fps=10)
+            f0 = Image.open(out_dir / "frame_00.png").convert("RGBA")
+            f1 = Image.open(out_dir / "frame_01.png").convert("RGBA")
+            # Frame 0 must contain brown dust pixels (R > 120, B < 100); Frame 1 must have none
+            f0_brown = sum(1 for r, g, b, a in f0.getdata() if a > 0 and r > 120 and b < 100)
+            f1_brown = sum(1 for r, g, b, a in f1.getdata() if a > 0 and r > 120 and b < 100)
+            self.assertGreater(f0_brown, 100)
+            self.assertEqual(f1_brown, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

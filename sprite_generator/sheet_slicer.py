@@ -236,23 +236,38 @@ def _extract_row_frames_uncut(
                 for py, px in comp["pixels"]:
                     cluster_arrays[idx][py, px] = row_arr[py, px]
 
-        # Attach every smaller VFX / spark / detached weapon piece to its nearest character body
-        for comp in small_components:
-            min_x, _min_y, max_x, _max_y = comp["bbox"]
-            comp_mid = (min_x + max_x) / 2.0
-            best_idx = 0
+        # Attach smaller VFX / pet / spark pieces using greedy 2D nearest-component chaining
+        # so multi-particle bursts (e.g. punch dust) stay together with the emitting character.
+        # Track individual component bboxes per cluster for accurate 2D particle chaining
+        cluster_comp_boxes: list[list[tuple[int, int, int, int]]] = [
+            [comp["bbox"] for comp in body["comps"]] for body in merged_bodies
+        ]
+        remaining = list(small_components)
+        while remaining:
+            best_comp_pos = 0
+            best_cluster_idx = 0
             best_dist = float("inf")
-            for idx, body in enumerate(merged_bodies):
-                bx0, _by0, bx1, _by1 = body["bbox"]
-                if bx0 <= comp_mid <= bx1:
-                    dist = 0.0
-                else:
-                    dist = min(abs(comp_mid - bx0), abs(comp_mid - bx1))
-                if dist < best_dist:
-                    best_dist = dist
-                    best_idx = idx
-            for py, px in comp["pixels"]:
-                cluster_arrays[best_idx][py, px] = row_arr[py, px]
+            for c_pos, comp in enumerate(remaining):
+                cx0, cy0, cx1, cy1 = comp["bbox"]
+                for idx, boxes in enumerate(cluster_comp_boxes):
+                    for bx0, by0, bx1, by1 in boxes:
+                        dx = max(0, cx0 - bx1, bx0 - cx1)
+                        dy = max(0, cy0 - by1, by0 - cy1)
+                        dist = (dx * dx + dy * dy) ** 0.5
+                        if dist < best_dist:
+                            best_dist = dist
+                            best_comp_pos = c_pos
+                            best_cluster_idx = idx
+                            if dist == 0.0:
+                                break
+                    if best_dist == 0.0:
+                        break
+                if best_dist == 0.0:
+                    break
+            chosen = remaining.pop(best_comp_pos)
+            cluster_comp_boxes[best_cluster_idx].append(chosen["bbox"])
+            for py, px in chosen["pixels"]:
+                cluster_arrays[best_cluster_idx][py, px] = row_arr[py, px]
 
         # If AI accidentally drew extra characters in this row (e.g. 5 in a 4-col row),
         # select `cols` evenly-spaced single-character frames rather than merging 2 into 1.
