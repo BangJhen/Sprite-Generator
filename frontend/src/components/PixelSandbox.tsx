@@ -444,6 +444,7 @@ export function PixelSandbox() {
       hurtDuration: 0,
       flash: 0,
     };
+    const prevKeys = { attack: false, kick: false, dash: false };
 
     interface EnemyEntity {
       id: number;
@@ -565,12 +566,7 @@ export function PixelSandbox() {
     };
 
     const triggerPlayerAttack = (kind: "attack" | "kick") => {
-      const clip =
-        kind === "kick"
-          ? clipsRef.current.kick ?? clipsRef.current.attack ?? clipsRef.current.idle
-          : clipsRef.current.attack ?? clipsRef.current.idle;
-      const dur = clip ? clip.images.length / Math.max(4, clip.fps) : 0.55;
-      const lockDur = Math.max(0.36, Math.min(1.05, dur));
+      const lockDur = kind === "kick" ? 0.38 : 0.34;
       player.action = kind;
       player.attackKind = kind;
       player.animTime = 0;
@@ -580,13 +576,13 @@ export function PixelSandbox() {
     };
 
     const triggerPlayerDash = () => {
-      const dashDur = 0.34;
+      const dashDur = 0.28;
       player.action = "dash";
       player.animTime = 0;
       player.dashLock = dashDur;
       player.dashDuration = dashDur;
-      player.dashCooldown = 0.55;
-      player.vx = player.facing * 450;
+      player.dashCooldown = 0.28;
+      player.vx = player.facing * 500;
       for (let i = 0; i < 6; i++) {
         particles.push({
           x: player.x - player.facing * 12,
@@ -797,6 +793,13 @@ export function PixelSandbox() {
         virtualActionRef.current = null;
       }
 
+      const justAttack = wantAttack && !prevKeys.attack;
+      const justKick = wantKick && !prevKeys.kick;
+      const justDash = wantDash && !prevKeys.dash;
+      prevKeys.attack = wantAttack;
+      prevKeys.kick = wantKick;
+      prevKeys.dash = wantDash;
+
       if (player.dashCooldown > 0) {
         player.dashCooldown = Math.max(0, player.dashCooldown - dt);
       }
@@ -851,7 +854,7 @@ export function PixelSandbox() {
           }
         } else if (player.dashLock > 0) {
           player.dashLock = Math.max(0, player.dashLock - dt);
-          player.vx = player.facing * 450;
+          player.vx = player.facing * 500;
           if (player.action !== "dash") {
             player.action = "dash";
             player.animTime = 0;
@@ -859,7 +862,7 @@ export function PixelSandbox() {
         } else if (player.attackLock > 0) {
           player.attackLock = Math.max(0, player.attackLock - dt);
           player.vx *= 0.82;
-          if (!player.attackHasHit && player.attackLock < 0.48) {
+          if (!player.attackHasHit && player.attackLock <= player.attackDuration * 0.72) {
             let hitAny = false;
             const isKickMove = player.attackKind === "kick";
             const reach = isKickMove ? 138 : 124;
@@ -901,6 +904,16 @@ export function PixelSandbox() {
             if (hitAny) {
               player.attackHasHit = true;
             }
+          }
+          // Allow snappy dash-cancel or combo/spam punch & kick during recovery frames
+          if (justDash && player.dashCooldown <= 0) {
+            if (moveLeft && !moveRight) player.facing = -1;
+            else if (moveRight && !moveLeft) player.facing = 1;
+            triggerPlayerDash();
+          } else if (justKick && player.attackLock < player.attackDuration * 0.55) {
+            triggerPlayerAttack("kick");
+          } else if (justAttack && player.attackLock < player.attackDuration * 0.55) {
+            triggerPlayerAttack("attack");
           }
         } else if (wantDash && player.dashCooldown <= 0) {
           if (moveLeft && !moveRight) player.facing = -1;
