@@ -358,6 +358,119 @@ ANIMATION_PRESETS: list[dict[str, Any]] = [
             "Frame 7-8 aura fading back to ready stance"
         ),
     },
+    # --- Companion / Pet templates (character + pet/companion following in sync) ---
+    {
+        "id": "pet_idle",
+        "label": "Idle + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame breathing idle animation loop with the pet companion staying beside/behind the character: "
+            "Frame 1-2 neutral relaxed stance while the pet sits or hovers attentively close behind, "
+            "Frame 3-4 gentle chest rise inhale while the pet bobs upward or wags/pulses playfully, "
+            "Frame 5-6 soft exhale settle as the pet settles in sync, "
+            "Frame 7-8 smooth return to neutral stance, keeping both character and pet together inside every cell"
+        ),
+    },
+    {
+        "id": "pet_walk",
+        "label": "Walk + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "smooth 8-frame side-view walking cycle with the pet companion trotting or floating closely behind: "
+            "Frame 1 right foot forward heel strike while pet steps/bobs forward, Frame 2 down weight shift, "
+            "Frame 3 passing leg stride with pet following right at heel, Frame 4 push-off high point, "
+            "Frame 5 left foot forward heel strike as pet matches pace, Frame 6 down weight shift, "
+            "Frame 7 passing leg stride, Frame 8 push-off back to loop, keeping both character and pet inside every cell"
+        ),
+    },
+    {
+        "id": "pet_run",
+        "label": "Run + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "energetic 8-frame side-view running cycle with the pet companion sprinting or swooping closely behind: "
+            "Frame 1 left leg forward stride and pet leaning forward in pursuit, Frame 2 down squash, "
+            "Frame 3 passing stride with pet mid-bound/glide, Frame 4 airborne push-off, "
+            "Frame 5 right leg forward stride and pet keeping pace, Frame 6 down squash, "
+            "Frame 7 passing stride, Frame 8 airborne push-off, both character and pet visible in every cell"
+        ),
+    },
+    {
+        "id": "pet_jump",
+        "label": "Jump + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame side-view jump sequence with the pet companion leaping or boosting in tandem: "
+            "Frame 1 standing ready with pet close behind, Frame 2 deep crouch anticipation as pet coils/dips, "
+            "Frame 3 upward launch stretch with pet springing up alongside, "
+            "Frame 4-5 high airborne jump apex with pet hovering/leaping right behind, "
+            "Frame 6 descending pose, Frame 7 landing squash absorb together, "
+            "Frame 8 recover standing side-by-side inside the cell"
+        ),
+    },
+    {
+        "id": "pet_dash",
+        "label": "Dash + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame fast forward dash burst with the pet companion zipping right behind: "
+            "Frame 1 ready stance with pet alert behind, Frame 2 low forward lean anticipation, "
+            "Frame 3-5 rapid horizontal burst dash with limbs swept back while the pet streaks forward in tow, "
+            "Frame 6-7 skid brake together, Frame 8 recover upright stance with pet settled behind"
+        ),
+    },
+    {
+        "id": "pet_punch",
+        "label": "Punch + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame unarmed melee punch attack with the pet companion assisting in sync: "
+            "Frame 1 fighting stance with pet alert beside, Frame 2 rear fist wind-up twist as pet tenses, "
+            "Frame 3-5 explosive forward lunge punch while the pet darts or snaps forward alongside, "
+            "Frame 6 follow-through, Frame 7-8 pull back together to fighting stance inside the cell"
+        ),
+    },
+    {
+        "id": "pet_kick",
+        "label": "Kick + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame unarmed high front kick with the pet companion reacting energetically beside: "
+            "Frame 1 ready stance with pet close behind, Frame 2 pivot and chamber knee high as pet hops alert, "
+            "Frame 3-5 crisp extended kick strike forward while the pet flares or lunges slightly in support, "
+            "Frame 6 retract knee, Frame 7-8 plant foot back to ready stance with pet settled behind"
+        ),
+    },
+    {
+        "id": "pet_block",
+        "label": "Block + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame defensive guard and brace animation with the pet companion tucking in close: "
+            "Frame 1 neutral stance, Frame 2 raise forearms across chest while pet huddles close behind, "
+            "Frame 3-6 firm braced guard absorbing slight recoil with pet crouched defensively, "
+            "Frame 7-8 lower arms and relax stance together"
+        ),
+    },
+    {
+        "id": "pet_hurt",
+        "label": "Hurt + Pet",
+        "category": "pet",
+        "requires": "Character with a pet or companion beside/following them",
+        "prompt": (
+            "8-frame hit reaction and knockback stagger with the pet companion recoiling startled in sync: "
+            "Frame 1 neutral stance, Frame 2-3 sudden impact flinch leaning backward while pet jolts back startled, "
+            "Frame 4-5 stumble recoil, Frame 6-8 regain balance together back to neutral stance"
+        ),
+    },
 ]
 
 

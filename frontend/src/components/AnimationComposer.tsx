@@ -97,6 +97,7 @@ export function AnimationComposer() {
   const generalCount = meta.presets.filter((p) => (p.category ?? "general") === "general").length;
   const nonHumanoidCount = meta.presets.filter((p) => p.category === "non_humanoid").length;
   const weaponCount = meta.presets.filter((p) => p.category === "weapon").length;
+  const petCount = meta.presets.filter((p) => p.category === "pet").length;
 
   const handleBodyChange = (next: BodyType) => {
     actions.setBodyType(next);
@@ -199,6 +200,17 @@ export function AnimationComposer() {
             }`}
           >
             Weapon ({weaponCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setCategory("pet")}
+            className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
+              category === "pet"
+                ? "border border-[var(--border-ink)] bg-white text-[var(--ink-primary)] shadow-[1px_1px_0px_#18181b]"
+                : "border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            Pet ({petCount})
           </button>
         </div>
 

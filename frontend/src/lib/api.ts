@@ -12,7 +12,7 @@ export interface ModelOption {
 
 export type BodyType = "auto" | "non_humanoid";
 export type FrameCountOption = 8 | 12 | 16;
-export type PresetCategory = "general" | "non_humanoid" | "weapon";
+export type PresetCategory = "general" | "non_humanoid" | "weapon" | "pet";
 
 export interface AnimationPreset {
   id: string;

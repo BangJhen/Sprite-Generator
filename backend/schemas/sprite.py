@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 FacingDirection = Literal["right", "left", "front"]
 BodyType = Literal["auto", "non_humanoid"]
-PresetCategory = Literal["general", "non_humanoid", "weapon"]
+PresetCategory = Literal["general", "non_humanoid", "weapon", "pet"]
 GenerationSource = Literal["api", "cache", "mirror"]
 
 
