@@ -120,12 +120,24 @@ def build_sprite_sheet_prompt(
             )
     else:
         companion_rule = ""
+    is_defeat = bool(re.search(r"\b(defeat|knock[- ]?out|ko|collapse|die|death)\b", action, flags=re.IGNORECASE))
+    loop_return_rule = (
+        ""
+        if is_defeat
+        else (
+            f"LOOP & RETURN RULE: Frame 1 MUST start from the exact neutral/idle stance and relative "
+            f"layout of the reference image, and the final frame (Frame {total}) MUST smoothly return "
+            f"the character (and any pet/companion or weapon) back to that exact starting neutral/idle "
+            f"pose and position so it transitions back to idle seamlessly without snapping."
+        )
+    )
     return (
         f"Using this exact character design, palette, and proportions, generate a "
         f"{cols}-column by {rows}-row ({total} frames total) {style} sprite sheet "
         f"showing the character performing: {adapted_action}, facing {facing}. "
         f"{anatomy_rule} "
         f"{companion_rule} "
+        f"{loop_return_rule} "
         f"{completeness_rule} "
         f"Layout rules: {cols} columns x {rows} rows of evenly spaced frames reading left-to-right, "
         f"top-to-bottom; pure solid white background (#FFFFFF); scale the character to ~65-70% of each "

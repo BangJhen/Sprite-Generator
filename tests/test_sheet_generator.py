@@ -123,8 +123,12 @@ class SheetGeneratorTests(unittest.TestCase):
         prompt = build_sprite_sheet_prompt(pre_scaled, cols=4, rows=3, facing="right")
         self.assertIn("COMPANION SPATIAL LOCK", prompt)
         self.assertIn("strictly on the LEFT side", prompt)
+        self.assertIn("LOOP & RETURN RULE", prompt)
         self.assertIn("Frame 4 mid", prompt)
         self.assertIn("Frame 12 loop", prompt)
+
+        defeat_prompt = build_sprite_sheet_prompt("8-frame knock-out collapse", cols=4, rows=2, facing="right")
+        self.assertNotIn("LOOP & RETURN RULE", defeat_prompt)
 
 
 if __name__ == "__main__":
