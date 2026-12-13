@@ -31,6 +31,11 @@ def _adapt_action_for_frame_count(action: str, total: int) -> str:
     """Scale 8-frame preset references (e.g. '8-frame', 'Frame 7-8') to the target frame count."""
     if total == 8:
         return action
+    # Avoid double-scaling if the frontend already adapted the prompt to 12/16 frames.
+    if re.search(rf"\b{total}-frame\b|\b{total}\s+frames\b", action, flags=re.IGNORECASE):
+        return action
+    if any(int(m.group(1)) > 8 for m in re.finditer(r"\bFrame\s+(\d+)", action, flags=re.IGNORECASE)):
+        return action
     scale = total / 8.0
     text = re.sub(r"\b8-frame\b", f"{total}-frame", action, flags=re.IGNORECASE)
     text = re.sub(r"\b8 frames\b", f"{total} frames", text, flags=re.IGNORECASE)
@@ -93,11 +98,34 @@ def build_sprite_sheet_prompt(
         if total > 8
         else ""
     )
+    has_companion = bool(re.search(r"\b(pet|companion|familiar|creature)\b", action, flags=re.IGNORECASE))
+    if has_companion:
+        if facing == "right":
+            companion_rule = (
+                f"COMPANION SPATIAL LOCK: In EVERY SINGLE CELL (Frame 1 through Frame {total}), "
+                f"the pet/companion MUST stay strictly on the LEFT side (trailing behind the character's back); "
+                f"NEVER move, flip, or place the pet in front (on the right) of the character in any row or frame."
+            )
+        elif facing == "left":
+            companion_rule = (
+                f"COMPANION SPATIAL LOCK: In EVERY SINGLE CELL (Frame 1 through Frame {total}), "
+                f"the pet/companion MUST stay strictly on the RIGHT side (trailing behind the character's back); "
+                f"NEVER move, flip, or place the pet in front (on the left) of the character in any row or frame."
+            )
+        else:
+            companion_rule = (
+                f"COMPANION SPATIAL LOCK: In EVERY SINGLE CELL (Frame 1 through Frame {total}), "
+                f"keep the pet/companion on the exact same side of the character as in the reference image; "
+                f"NEVER swap sides between frames or rows."
+            )
+    else:
+        companion_rule = ""
     return (
         f"Using this exact character design, palette, and proportions, generate a "
         f"{cols}-column by {rows}-row ({total} frames total) {style} sprite sheet "
         f"showing the character performing: {adapted_action}, facing {facing}. "
         f"{anatomy_rule} "
+        f"{companion_rule} "
         f"{completeness_rule} "
         f"Layout rules: {cols} columns x {rows} rows of evenly spaced frames reading left-to-right, "
         f"top-to-bottom; pure solid white background (#FFFFFF); scale the character to ~65-70% of each "

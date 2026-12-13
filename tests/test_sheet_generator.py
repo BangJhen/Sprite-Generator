@@ -116,6 +116,16 @@ class SheetGeneratorTests(unittest.TestCase):
                 self.assertGreaterEqual(pixels, 921600, f"{model} ({cols}x{rows}) below 921600 px")
                 self.assertLessEqual(pixels, 16777216, f"{model} ({cols}x{rows}) above 16777216 px")
 
+    def test_companion_spatial_lock_and_no_double_frame_scaling(self) -> None:
+        from sprite_generator.sheet_generator import build_sprite_sheet_prompt
+
+        pre_scaled = "12-frame walk with pet companion: Frame 1 step, Frame 4 mid, Frame 12 loop"
+        prompt = build_sprite_sheet_prompt(pre_scaled, cols=4, rows=3, facing="right")
+        self.assertIn("COMPANION SPATIAL LOCK", prompt)
+        self.assertIn("strictly on the LEFT side", prompt)
+        self.assertIn("Frame 4 mid", prompt)
+        self.assertIn("Frame 12 loop", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
