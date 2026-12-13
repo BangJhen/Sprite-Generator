@@ -158,6 +158,32 @@ class SheetSlicerTests(unittest.TestCase):
             self.assertGreater(f0_brown, 100)
             self.assertEqual(f1_brown, 0)
 
+    def test_aligned_multicolor_idle_characters_not_striped_by_grid_remover(self) -> None:
+        """Tall multi-colored idle characters aligned across 3 rows must not be mistaken for vertical grid lines."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            raw_path = tmp_path / "raw_sheet.png"
+            sheet = Image.new("RGB", (400, 300), (255, 255, 255))
+            d = ImageDraw.Draw(sheet)
+            # 4x3 grid where every character spans 96% of each cell height and aligns at the exact same X
+            for r in range(3):
+                y0 = r * 100 + 2
+                for c in range(4):
+                    cx = c * 100 + 50
+                    d.rectangle((cx - 12, y0, cx + 12, y0 + 32), fill=(90, 50, 30))      # hair
+                    d.rectangle((cx - 10, y0 + 32, cx + 10, y0 + 60), fill=(240, 195, 165))  # skin/shirt
+                    d.rectangle((cx - 11, y0 + 60, cx + 11, y0 + 96), fill=(60, 85, 130))    # jeans
+            sheet.save(raw_path)
+
+            out_dir = tmp_path / "sliced"
+            res = slice_sprite_sheet(raw_path, out_dir, cols=4, rows=3, label="idle", fps=12)
+            self.assertEqual(res["frame_count"], 12)
+            f0 = Image.open(out_dir / "frame_00.png").convert("RGBA")
+            # Center column of character in Frame 0 must remain fully opaque (not striped transparent)
+            w0, h0 = f0.size
+            center_opaque = sum(1 for y in range(h0) if f0.getpixel((w0 // 2, y))[3] > 200)
+            self.assertGreater(center_opaque, 80)
+
 
 if __name__ == "__main__":
     unittest.main()

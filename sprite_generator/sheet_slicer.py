@@ -123,9 +123,18 @@ def _strip_grid_lines(sheet_rgba: Image.Image, tol: int = 28) -> Image.Image:
     non_bg = np.abs(rgb - bg).sum(axis=2) > tol * 2
     h, w = non_bg.shape
 
-    # Any row or column where >= 92% of pixels are non-background is an unwanted grid border line
+    # Any row or column where >= 92% of pixels are non-background AND have nearly uniform color
+    # (low RGB std) is an unwanted solid grid line — never a multi-colored character silhouette.
     bad_rows = non_bg.sum(axis=1) >= w * 0.92
+    for r in np.where(bad_rows)[0]:
+        if float(rgb[r, non_bg[r, :]].std(axis=0).mean()) >= 24.0:
+            bad_rows[r] = False
+
     bad_cols = non_bg.sum(axis=0) >= h * 0.92
+    for c in np.where(bad_cols)[0]:
+        if float(rgb[non_bg[:, c], c].std(axis=0).mean()) >= 24.0:
+            bad_cols[c] = False
+
     if not (bad_rows.any() or bad_cols.any()):
         return sheet_rgba
 
