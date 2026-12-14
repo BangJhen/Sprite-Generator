@@ -1,0 +1,67 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Comparative Study of 2D Humanoid Sprite Sheet Generation: Multimodal Grid Synthesis vs.\ Pose-Guided and Rig-Based Pipelines}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Author Name}
+\IEEEauthorblockA{\textit{Department / Affiliation} \\
+\textit{University / Institution}\\
+City, Country \\
+email@example.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Generating temporally consistent, pixel-crisp 2D sprite sheets from a single humanoid character reference remains challenging for independent game developers working on CPU-only hardware. This comparative study evaluates candidate animation pipelines—including procedural 2D rigging, pose-guided video diffusion, single-image PSD layer decomposition, and one-call multimodal sprite-sheet synthesis—specifically scoped to \textbf{humanoid characters with props (weapons)} and \textbf{humanoid characters without props}. We compare representative commercial and open-weight generative models across visual identity preservation, prop/weapon consistency, pixel sharpness, temporal coherence, and per-frame API cost.
+\end{abstract}
+
+\begin{IEEEkeywords}
+2D sprite generation, pixel art animation, comparative study, multimodal image generation, humanoid character animation, game asset pipeline
+\end{IEEEkeywords}
+
+\section{Introduction}
+% TODO: Problem motivation, scope (humanoid with props/weapons & humanoid without props), and research questions.
+
+\section{Related Work}
+% TODO: 2D skeletal/procedural animation, pose-guided video diffusion, layer decomposition, and multimodal sprite generation.
+
+\section{Comparative Methodology}
+\subsection{Character Scope and Test Taxonomy}
+% TODO: Define the two humanoid categories:
+% 1) Humanoid without props (unarmed: idle, walk, run, jump, punch, kick, block, hurt)
+% 2) Humanoid with props/weapons (armed: sword slash, rifle shoot, bow shot, magic cast)
+
+\subsection{Evaluated Pipelines and Models}
+% TODO: Detail the compared approaches and image-generation models.
+
+\subsection{Evaluation Criteria and Metrics}
+% TODO: Identity consistency, prop preservation, pixel crispness, temporal smoothness, and API cost/latency.
+
+\section{Experimental Results and Ablation}
+% TODO: Quantitative tables, qualitative visual comparisons, and failure-mode analysis.
+
+\section{Discussion and Limitations}
+% TODO: Trade-offs between cost, control, and artifact types (e.g., cross-cell bleed, grid borders, facing flips).
+
+\section{Conclusion}
+% TODO: Summary of findings and future directions.
+
+\bibliographystyle{IEEEtran}
+\bibliography{IEEEabrv,references}
+
+\end{document}
