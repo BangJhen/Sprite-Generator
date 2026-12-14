@@ -7,14 +7,16 @@
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}
-\usepackage{hyperref}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-}
 
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
 \begin{document}
 
-\title{Comparative Study of 2D Humanoid Sprite Sheet Generation: Multimodal Grid Synthesis vs.\ Pose-Guided and Rig-Based Pipelines}
+\title{Cost--Quality Trade-Offs in 2D Humanoid Pixel-Art Sprite Sheet Generation: A Comparative Study of Animation Paradigms and Multimodal Image Models}
 
 \author{
 \IEEEauthorblockN{1\textsuperscript{st} Author Name}
@@ -27,39 +29,84 @@ email@example.com}
 \maketitle
 
 \begin{abstract}
-Generating temporally consistent, pixel-crisp 2D sprite sheets from a single humanoid character reference remains challenging for independent game developers working on CPU-only hardware. This comparative study evaluates candidate animation pipelines—including procedural 2D rigging, pose-guided video diffusion, single-image PSD layer decomposition, and one-call multimodal sprite-sheet synthesis—specifically scoped to \textbf{humanoid characters with props (weapons)} and \textbf{humanoid characters without props}. We compare representative commercial and open-weight generative models across visual identity preservation, prop/weapon consistency, pixel sharpness, temporal coherence, and per-frame API cost.
+Generating temporally consistent, pixel-crisp 2D sprite sheets from a single humanoid character reference remains a major production bottleneck for independent game developers working under tight budgets and CPU-only hardware. This comparative study systematically evaluates candidate animation paradigms---procedural 2D rigging, pose-guided video diffusion, single-image layer decomposition, and one-call multimodal sprite-sheet synthesis---and benchmarks representative low-cost to flagship image generation models under a unified structured prompting and deterministic local slicing protocol. To ensure controlled and reproducible comparisons, we scope our evaluation to two core 2D game archetypes: \textbf{humanoid characters without props} (unarmed actions) and \textbf{humanoid characters with props (weapons)} (armed actions). Our study investigates whether low-cost multimodal image models paired with structured grid prompting can achieve an optimal cost--quality trade-off without sacrificing character identity, weapon coherence, or pixel-art sharpness.
 \end{abstract}
 
 \begin{IEEEkeywords}
-2D sprite generation, pixel art animation, comparative study, multimodal image generation, humanoid character animation, game asset pipeline
+2D sprite sheet generation, pixel art animation, comparative study, multimodal image generation, humanoid character animation, cost--quality trade-off
 \end{IEEEkeywords}
 
 \section{Introduction}
-% TODO: Problem motivation, scope (humanoid with props/weapons & humanoid without props), and research questions.
+\label{sec:introduction}
+
+% [Paragraph 1: Problem — Task definition & manual frame-by-frame bottleneck for 2D pixel-art humanoid sprites]
+Creating game-ready 2D pixel-art sprite sheets from a single static character reference requires synthesizing sequential action frames that preserve exact pixel-grid alignment, character identity, and temporal coherence. Unlike 3D character pipelines or vector-based skeletal animation, traditional 2D pixel art cannot rely on smooth mesh deformation without introducing blurred edges or broken outlines; every animation state---such as idle, walk, jump, punch, or weapon slash---must be authored frame by frame. For humanoid characters equipped with props or weapons (e.g., swords, rifles, bows, or magic staves), the production burden intensifies further because artists must maintain consistent weapon geometry, hand-to-prop attachment, and dynamic motion arcs across every frame. Any late-stage change to a character's outfit, silhouette, or weapon forces manual redrawing across the entire sprite set, making character animation one of the most labor-intensive bottlenecks in 2D game development.
+
+% [Paragraph 2: Urgency — Indie market dominance vs. skepticism & lack of production-ready AI sprite workflows]
+This bottleneck is increasingly urgent given the structure of the modern independent game market. According to Sensor Tower and VG Insights, indie titles accounted for approximately 98.9\% of Steam releases, 58\% of unit sales, and \$4 billion (roughly 48\% of total full-game revenue) during the first nine months of 2024, up from \$2.7 billion across all of 2023~\cite{sensortower2024indie}. Despite this high release volume, small and solo teams operate under severe financial and hardware constraints, often developing on consumer laptops without dedicated GPUs. Meanwhile, the 2025--2026 GDC State of the Game Industry surveys reveal a striking adoption paradox: although 40\% of game industry workers report using generative AI tools (up from 36\% in 2025), usage remains concentrated in text, coding, and administrative tasks, while 55\% of developers still view generative AI negatively~\cite{gamesindustry2026gdc,gamedev2025sogi,gamedev2025genai}. For 2D visual assets specifically, developers remain reluctant to adopt AI workflows because existing tools rarely guarantee consistent character identity, crisp pixel boundaries, or predictable per-asset cost.
+
+% [Paragraph 3: Existing Solutions — Academic paradigms & commercial API/SaaS landscape]
+Existing efforts to automate 2D character animation fall into three main categories. First, pose-guided video and sprite diffusion frameworks---such as Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, and One-to-All Animation~\cite{shi2025onetoall}---condition video diffusion models on a reference image and a target pose skeleton sequence. Second, single-image layer decomposition methods such as See-through~\cite{lin2026seethrough} segment an illustration into inpainted RGBA body-part layers to support 2D skeletal rigging. Third, commercial game-asset platforms---including PixelLab~\cite{pixellab}, Retro Diffusion~\cite{retrodiffusion}, and Ludo.ai~\cite{ludoai}---and general-purpose multimodal image generation APIs from Google, OpenAI, Together AI, and fal.ai~\cite{google2026pricing,openai2026pricing,together2026pricing,fal2026pricing} offer cloud-based synthesis at per-image prices ranging from roughly \$0.003 to \$0.084+, enabling an entire multi-frame sprite grid (8--16 frames) to be requested in a single API call.
+
+% [Paragraph 4: Limitations of Existing Solutions & Research Gap]
+However, current approaches exhibit critical technical and empirical limitations when applied to 2D pixel-art humanoid sprites. Pose-guided video diffusion models require high-VRAM GPUs for inference and frequently suffer from diffusion blur (``pixel melting''), facial drift, and distorted weapon proportions on low-resolution pixel art. Single-image layer decomposition struggles with dark clothing, occlusion holes behind moving limbs, and out-of-plane foreshortening during side-view locomotion or melee swings. Commercial pixel-art SaaS tools alleviate some manual effort but impose recurring subscription fees (\$12--\$50/month) or opaque credit pricing without transparent cross-model benchmarks. Most importantly, although one-call multimodal image APIs dramatically lower entry cost, no systematic comparative study has evaluated how different animation paradigms and generative image models trade off API cost against visual identity, weapon consistency, pixel crispness, and game-engine readiness under a controlled prompting and slicing protocol.
+
+% [Paragraph 5: Proposed Comparative Study & Contributions]
+To address this gap, we present a systematic comparative study of 2D humanoid pixel-art sprite sheet generation. Rather than proposing a new heavy generative architecture, we establish a controlled evaluation protocol spanning two distinct humanoid archetypes---(i) \emph{humanoid characters without props} (unarmed locomotion and combat) and (ii) \emph{humanoid characters with props/weapons} (armed melee and ranged actions)---and evaluate both cross-paradigm baselines and multiple commercial and open-weight multimodal image models priced from budget to flagship tiers. Our investigation specifically tests whether low-to-mid-cost multimodal image models, when paired with structured grid prompting and deterministic CPU post-processing, can achieve an optimal cost--quality Pareto trade-off without degrading sprite usability. The main contributions of this study are summarized as follows:
+\begin{itemize}
+    \item \textbf{Cross-Paradigm Comparative Evaluation:} We systematically compare four distinct 2D character animation paradigms---procedural 2D pixel rigging, pose-guided video diffusion, single-image PSD layer decomposition, and one-call multimodal sprite-sheet synthesis---documenting their hardware requirements, failure modes, and suitability for crisp 2D pixel art.
+    \item \textbf{Cost--Quality Benchmark Across Multimodal Image Models:} We evaluate representative low-cost and flagship image generation APIs on standardized unarmed and weapon-equipped humanoid benchmarks, quantifying the trade-off between per-sheet API cost, identity preservation, prop/weapon consistency, and temporal coherence.
+    \item \textbf{Actionable Protocol and Failure-Mode Analysis:} We analyze recurring generation and slicing artifacts---including cross-cell effect bleed, grid-border contamination, and frame-count mismatch---and demonstrate how structured prompting combined with lightweight CPU post-processing stabilizes low-cost models into game-engine-ready sprite sheets.
+\end{itemize}
 
 \section{Related Work}
-% TODO: 2D skeletal/procedural animation, pose-guided video diffusion, layer decomposition, and multimodal sprite generation.
+\label{sec:related_work}
 
-\section{Comparative Methodology}
-\subsection{Character Scope and Test Taxonomy}
-% TODO: Define the two humanoid categories:
-% 1) Humanoid without props (unarmed: idle, walk, run, jump, punch, kick, block, hurt)
-% 2) Humanoid with props/weapons (armed: sword slash, rifle shoot, bow shot, magic cast)
+\subsection{Procedural Rigging and Layer Decomposition for 2D Characters}
+% TODO: Discuss traditional 2D skeletal rigging, pixel-grid snapping, occlusion limits, and See-through~\cite{lin2026seethrough}.
 
-\subsection{Evaluated Pipelines and Models}
-% TODO: Detail the compared approaches and image-generation models.
+\subsection{Pose-Guided Video and Sprite Sheet Diffusion}
+% TODO: Discuss Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, and One-to-All Animation~\cite{shi2025onetoall}.
 
-\subsection{Evaluation Criteria and Metrics}
-% TODO: Identity consistency, prop preservation, pixel crispness, temporal smoothness, and API cost/latency.
+\subsection{Multimodal Image APIs and Commercial Pixel-Art Tools}
+% TODO: Discuss one-call multimodal grid synthesis via Google/OpenAI/Together/fal APIs~\cite{google2026pricing,together2026pricing,openai2026pricing,fal2026pricing} and SaaS tools~\cite{pixellab,retrodiffusion,ludoai}.
+
+\section{Comparative Study Methodology}
+\label{sec:methodology}
+
+\subsection{Character Taxonomy and Scoped Test Set}
+% TODO: Formalize the two scoped humanoid groups:
+% (1) Humanoid without props (idle, walk, run, jump, punch, kick, block, hurt)
+% (2) Humanoid with props/weapons (sword slash, rifle shoot, bow shot, magic cast)
+
+\subsection{Evaluated Paradigms and Generative Models}
+% TODO: Detail the 4 paradigms and the compared image models (budget -> mid-tier -> flagship) with exact per-sheet pricing.
+
+\subsection{Unified Structured Prompting and Deterministic Local Slicing}
+% TODO: Detail the controlled grid prompt template (4x2 / 4x3 / 4x4, loop-and-return rule, cell margin isolation) and local CPU slicing pipeline (inset-median BG, uniform-color grid stripping, 2D nearest-component VFX chaining, foot-center anchoring).
+
+\subsection{Evaluation Metrics}
+% TODO: Define quantitative and qualitative metrics (identity similarity, prop/weapon preservation, pixel crispness, temporal smoothness, slicing success rate, and cost per usable frame).
 
 \section{Experimental Results and Ablation}
-% TODO: Quantitative tables, qualitative visual comparisons, and failure-mode analysis.
+\label{sec:experiments}
 
-\section{Discussion and Limitations}
-% TODO: Trade-offs between cost, control, and artifact types (e.g., cross-cell bleed, grid borders, facing flips).
+\subsection{Cross-Paradigm Qualitative and Practical Comparison}
+% TODO: Table and visual comparison across Procedural Rigging, Video Diffusion (One-to-All), PSD Decomposition (See-through), and Multimodal Grid.
+
+\subsection{Cross-Model Cost--Quality Benchmark (Unarmed vs.\ Armed Humanoids)}
+% TODO: Quantitative benchmark table and Pareto cost-vs-quality analysis across models.
+
+\subsection{Ablation of Prompting and Slicing Refinements}
+% TODO: Summarize key ablations from our experiment log (border stripping, 2D VFX chaining, dynamic 12F/16F scaling, loop-return).
+
+\section{Discussion and Threats to Validity}
+\label{sec:discussion}
+% TODO: Practical recommendations for indie developers, trade-offs between cost and controllability, and scope boundaries (non-humanoid/companions left for future work).
 
 \section{Conclusion}
-% TODO: Summary of findings and future directions.
+\label{sec:conclusion}
+% TODO: Concise synthesis of comparative findings and future directions.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
