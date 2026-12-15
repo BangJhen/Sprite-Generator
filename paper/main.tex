@@ -85,17 +85,15 @@ Ruang lingkup penelitian ini dibatasi pada ketentuan berikut.
     \item Studi ini berfokus pada evaluasi komparatif biaya, kualitas, dan pola kegagalan lintas model awan sesuai tarif publik yang berlaku, tanpa melatih bobot model difusi baru dari awal.
 \end{enumerate}
 
-\section{Tinjauan Pustaka}
-\label{sec_tinjauan_pustaka}
+\section{Kajian Pustaka}
+\label{sec_kajian_pustaka}
 
-\subsection{Penelitian Terkait}
-\label{subsec_penelitian_terkait}
+\subsection{Sintesis Sprite Sheet dan Pixel Art 2D}
+\label{subsec_sprite_pixelart}
 
-Upaya otomatisasi animasi karakter 2D dari satu gambar referensi berkembang melalui beberapa jalur riset utama. Pada jalur difusi video berbasis panduan pose, Hu dkk.\ memperkenalkan \textit{Animate Anyone} yang memadukan \textit{ReferenceNet}, \textit{Pose Guider}, dan modul gerak temporal untuk menjaga konsistensi tampilan karakter antarbingkai~\cite{hu2024animateanyone}. Pengembangan lanjutannya pada \textit{Animate Anyone 2} memperluas kemampuan interaksi karakter terhadap lingkungan sekitar dengan fidelitas gerak yang lebih tinggi~\cite{hu2025animateanyone2}. Untuk domain gim secara khusus, Hsieh dkk.\ merumuskan tugas generasi \textit{sprite sheet} melalui \textit{Sprite Sheet Diffusion} yang mengadaptasi arsitektur panduan pose pada himpunan data karakter gim terkurasi~\cite{hsieh2024spritesheet}. Sementara itu, Shi dkk.\ mengusulkan \textit{One to All Animation} guna mengatasi ketidaksejajaran tata letak antara citra referensi dan kerangka pose target~\cite{shi2025onetoall}. Meskipun efektif pada karakter bergaya ilustrasi resolusi menengah, kelompok metode difusi video ini menuntut memori GPU lokal yang besar dan kerap memunculkan keburaman piksel pada aset \textit{pixel art}.
+\textit{Pixel art} merupakan bentuk seni grafis digital yang disusun pada kisi piksel beresolusi rendah dengan garis tepi tegas dan palet warna terkendali. Dalam pengembangan gim 2D, rangkaian bingkai animasi suatu aksi dikemas ke dalam satu berkas citra terpadu bernama \textit{sprite sheet} beserta metadata JSON yang memuat koordinat bingkai, durasi putar, dan titik jangkar kaki (\textit{pivot}). Karena setiap bingkai secara tradisional harus digambar manual, berbagai penelitian telah mencoba mengotomatiskan sintesis animasi karakter 2D dari satu citra referensi.
 
-Jalur penelitian kedua memanfaatkan dekomposisi lapisan gambar untuk animasi berbasis kerangka 2D. Lin dkk.\ mengembangkan \textit{SeeThrough} yang memecah satu ilustrasi karakter menjadi lapisan bagian tubuh RGBA terpisah lengkap dengan estimasi urutan kedalaman guna mendukung alur kerja \textit{rigging}~\cite{lin2026seethrough}. Akan tetapi, pada karakter \textit{pixel art} humanoid berpakaian gelap atau membawa properti senjata, dekomposisi otomatis rentan meninggalkan lubang oklusi dan tidak dapat menyintesis perubahan sudut pandang saat aksi dinamis berlangsung.
-
-Di luar jalur akademik, ekosistem layanan awan dan perangkat komersial menawarkan akses sintesis aset tanpa kebutuhan GPU lokal. Platform khusus aset gim seperti PixelLab menyediakan generator \textit{pixel art} dengan skema langganan bulanan~\cite{pixellab}. Layanan lain seperti Retro Diffusion menawarkan ekstensi khusus Aseprite berbasis kredit awan~\cite{retrodiffusion}. Selain itu, Ludo.ai menggabungkan pembuatan \textit{sprite} animasi ke dalam paket langganan berjenjang~\cite{ludoai}. Di sisi lain, penyedia API generasi citra multimodal umum seperti Google AI, OpenAI, fal.ai, dan Together AI membuka akses berbagai model lintas pengembang dengan biaya per gambar yang transparan~\cite{together2026pricing}. Namun hingga saat ini, belum tersedia studi komparatif terkontrol yang mengevaluasi kompromi biaya dan kualitas antarmodel awan di Together AI secara khusus untuk \textit{sprite sheet} \textit{pixel art} humanoid bersenjata maupun tanpa senjata. Ringkasan posisi penelitian ini terhadap studi terdahulu disajikan pada Tabel~\ref{tab_posisi_penelitian}.
+Pada jalur difusi video berbasis panduan pose, Hu dkk.\ memperkenalkan \textit{Animate Anyone} yang memadukan \textit{ReferenceNet}, \textit{Pose Guider}, dan modul gerak temporal untuk menjaga konsistensi karakter antarbingkai~\cite{hu2024animateanyone}. Pengembangan lanjutannya melalui \textit{Animate Anyone 2} memperluas kemampuan interaksi karakter terhadap lingkungan sekitar dengan fidelitas gerak lebih tinggi~\cite{hu2025animateanyone2}. Untuk domain gim secara khusus, Hsieh dkk.\ merumuskan \textit{Sprite Sheet Diffusion} yang mengadaptasi arsitektur panduan pose pada himpunan data karakter gim terkurasi~\cite{hsieh2024spritesheet}. Sementara itu, Shi dkk.\ mengusulkan \textit{One to All Animation} guna mengatasi ketidaksejajaran tata letak antara citra referensi dan pose target~\cite{shi2025onetoall}. Pada jalur berbeda, Lin dkk.\ mengembangkan \textit{SeeThrough} yang memecah satu citra karakter menjadi lapisan tubuh RGBA untuk kebutuhan \textit{rigging} 2D~\cite{lin2026seethrough}. Meskipun menjanjikan pada ilustrasi umum, kelompok metode tersebut menuntut memori GPU lokal besar, waktu inferensi panjang, serta rentan memunculkan keburaman piksel dan lubang oklusi pada karakter \textit{pixel art} humanoid bersenjata. Ringkasan posisi penelitian ini terhadap studi terdahulu disajikan pada Tabel~\ref{tab_posisi_penelitian}.
 
 \begin{table}[t]
 \centering
@@ -116,44 +114,46 @@ Studi Ini (Together AI) & Ya & Ya & Ya & Ya \\
 \end{tabular}
 \end{table}
 
-\subsection{Dasar Teori}
-\label{subsec_dasar_teori}
+\subsection{Model Generasi Citra Multimodal Awan}
+\label{subsec_model_awan}
 
-Alur konseptual yang melandasi protokol sintesis \textit{sprite sheet} awan dan pemotongan lokal deterministik pada penelitian ini dirangkum secara visual pada Gambar~\ref{fig_pipeline_overview}.
+Berbeda dengan model difusi lokal yang bergantung pada perangkat keras berat, ekosistem layanan awan membuka akses pembuatan aset 2D secara cepat tanpa GPU khusus. Beberapa platform komersial seperti PixelLab menyediakan generator \textit{pixel art} berbasis langganan bulanan~\cite{pixellab}. Layanan lain seperti Retro Diffusion menawarkan ekstensi khusus Aseprite dengan sistem kredit awan~\cite{retrodiffusion}. Selain itu, Ludo.ai menggabungkan sintesis \textit{sprite} animasi ke dalam paket langganan berjenjang~\cite{ludoai}.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.96\textwidth]{figures/fig1_pipeline_overview.pdf}
-\caption{Alur konseptual sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D melalui inferensi awan satu panggilan API di Together AI dan pascapemrosesan pemotongan deterministik di CPU lokal.}
-\label{fig_pipeline_overview}
-\end{figure*}
-
-\par\medskip\noindent\textit{1) Sprite Sheet dan Pixel Art 2D}\par\smallskip
-\textit{Pixel art} merupakan bentuk seni grafis digital yang disusun pada kisi piksel beresolusi rendah dengan garis tepi tegas dan palet warna terkendali. Dalam pengembangan gim 2D, rangkaian bingkai animasi suatu aksi dikemas ke dalam satu berkas citra terpadu bernama \textit{sprite sheet} beserta berkas metadata JSON yang memuat koordinat tiap bingkai, durasi putar, serta titik jangkar kaki (\textit{pivot}) agar karakter tetap menapak stabil di layar permainan.
-
-\par\medskip\noindent\textit{2) Model Generasi Citra Multimodal Berbasis Awan}\par\smallskip
-Model generasi citra multimodal modern mampu menerima citra referensi dan instruksi teks secara bersamaan untuk menghasilkan variasi visual baru yang mempertahankan identitas objek masukan. Melalui platform inferensi awan Together AI, pengembang dapat mengakses beragam keluarga model mulai dari kelas hemat hingga kelas unggulan melalui satu antarmuka API seragam tanpa memerlukan perangkat keras GPU lokal~\cite{together2026pricing}. Dengan skema sintesis satu panggilan untuk seluruh kisi berisi $R$ baris dan $K$ kolom, biaya efektif per bingkai animasi $C_{\text{bingkai}}$ dirumuskan melalui Persamaan~(\ref{eq_cost_per_frame}),
+Sebagai alternatif yang lebih transparan dari sisi biaya, platform inferensi awan Together AI menyediakan beragam model generasi citra multimodal lintas kelas, mulai dari model ekonomis hingga unggulan, melalui satu antarmuka API seragam~\cite{together2026pricing}. Model multimodal mampu menerima citra referensi dan instruksi teks secara bersamaan untuk menghasilkan seluruh kisi animasi berisi $R$ baris dan $K$ kolom dalam satu panggilan API, sehingga biaya efektif per bingkai $C_{\text{bingkai}}$ dirumuskan pada Persamaan~(\ref{eq_cost_per_frame}),
 \begin{equation}
 \label{eq_cost_per_frame}
 C_{\text{bingkai}} = \frac{C_{\text{sheet}}}{R \times K}
 \end{equation}
-dengan $C_{\text{sheet}}$ menyatakan tarif satu panggilan API untuk satu lembar kisi utuh. Formula ini menunjukkan bahwa peningkatan kepadatan kisi dari 8 bingkai menuju 12 atau 16 bingkai dalam satu panggilan langsung menurunkan biaya per bingkai secara proporsional.
+dengan $C_{\text{sheet}}$ menyatakan tarif satu panggilan API untuk satu lembar kisi penuh. Meskipun berpotensi sangat hemat, belum tersedia evaluasi komparatif sistematis yang mengukur kompromi biaya dan kualitas visual antarmodel awan di Together AI untuk karakter humanoid 2D.
 
-\par\medskip\noindent\textit{3) Structured Grid Prompting}\par\smallskip
-\textit{Structured grid prompting} adalah teknik penyusunan instruksi teks terstruktur yang memetakan urutan pose animasi ke dalam tata letak kisi tetap seperti 4 kali 2, 4 kali 3, atau 4 kali 4 pada latar putih polos. Protokol ini menyertakan aturan isolasi margin antarbingkai, penjagaan proporsi properti senjata, serta aturan pengembalian pose awal dan akhir ke posisi diam agar transisi animasi berlangsung mulus tanpa patah.
+\subsection{Structured Grid Prompting}
+\label{subsec_grid_prompting}
 
-\par\medskip\noindent\textit{4) Pemotongan Lokal Deterministik}\par\smallskip
-Keluaran mentah model awan berupa satu lembar kisi utuh diolah menjadi aset siap pakai melalui algoritma pemotongan deterministik di CPU lokal sebagaimana tampak pada partisi ketiga Gambar~\ref{fig_pipeline_overview}. Untuk menghapus garis kisi buatan AI tanpa memotong siluet karakter warna warni yang berdiri sejajar antarbaris, setiap kolom atau baris kandidat $\Omega_x$ hanya dihapus apabila rata rata simpangan baku warna RGB memenuhi Persamaan~(\ref{eq_grid_std}),
+\textit{Structured grid prompting} merupakan teknik perancangan instruksi teks terstruktur untuk memandu model citra multimodal menyusun urutan pose animasi ke dalam tata letak kisi tetap seperti 4 kali 2, 4 kali 3, atau 4 kali 4 pada latar putih polos. Pendekatan ini menggantikan kontrol kerangka pose eksternal yang mahal dengan deskripsi bingkai terurut, aturan isolasi margin antarsel, penguncian proporsi properti senjata, serta aturan pengembalian pose awal dan akhir ke posisi diam agar transisi putaran animasi berlangsung mulus.
+
+\subsection{Pemotongan Lokal Deterministik}
+\label{subsec_pemotongan_lokal}
+
+Keluaran mentah dari model awan berupa satu lembar kisi utuh perlu diolah menjadi aset siap impor melalui algoritma pemotongan deterministik di CPU lokal. Alur interaksi antara pengguna, layanan awan Together AI, dan pemrosesan lokal tersebut dirangkum dalam diagram aktivitas UML pada Gambar~\ref{fig_pipeline_overview}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig1_pipeline_overview.pdf}
+\caption{Diagram aktivitas UML alur sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D melalui layanan awan Together AI dan pemotongan lokal deterministik.}
+\label{fig_pipeline_overview}
+\end{figure*}
+
+Pada tahap pembersihan kisi, garis pembatas buatan model awan harus dihapus tanpa memotong siluet karakter warna warni yang berdiri sejajar antarbaris. Oleh karena itu, setiap baris atau kolom kandidat $\Omega_x$ hanya dihapus apabila rata rata simpangan baku warna RGB memenuhi Persamaan~(\ref{eq_grid_std}),
 \begin{equation}
 \label{eq_grid_std}
 \sigma_{\text{RGB}}(x) = \frac{1}{3} \sum_{c \in \{R,G,B\}} \operatorname{std}\!\left(I_c(\Omega_x)\right) < \tau_{\sigma}
 \end{equation}
-dengan $I_c(\Omega_x)$ menyatakan intensitas kanal warna $c$ pada piksel nonlatar di garis kandidat tersebut dan $\tau_{\sigma}$ merupakan ambang keseragaman warna garis kisi solid. Selanjutnya, guna mencegah partikel efek senjata atau debu bocor ke bingkai tetangga, setiap komponen efek kecil $A$ diikat secara iteratif ke klaster tubuh karakter terdekat $B$ berdasarkan jarak kotak pembatas dua dimensi pada Persamaan~(\ref{eq_vfx_dist}),
+dengan $I_c(\Omega_x)$ menyatakan intensitas kanal warna $c$ pada piksel nonlatar di garis kandidat tersebut dan $\tau_{\sigma}$ merupakan ambang keseragaman warna garis solid. Selanjutnya, guna mencegah partikel efek senjata atau debu bocor ke bingkai tetangga, setiap komponen efek kecil $A$ diikat secara iteratif ke klaster tubuh karakter terdekat $B$ berdasarkan jarak kotak pembatas dua dimensi pada Persamaan~(\ref{eq_vfx_dist}),
 \begin{equation}
 \label{eq_vfx_dist}
 d_{2\text{D}}(A, B) = \sqrt{\Delta x^2 + \Delta y^2}
 \end{equation}
-dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \max(0, y_{A0} - y_{B1}, y_{B0} - y_{A1})$ menyatakan selisih horizontal dan vertikal antar batas piksel komponen. Setelah seluruh bingkai terpisah utuh, setiap bingkai dinormalisasi ukurannya dengan penjangkaran pusat bawah sehingga siap diimpor langsung ke \textit{game engine}.
+dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \max(0, y_{A0} - y_{B1}, y_{B0} - y_{A1})$ menyatakan selisih horizontal dan vertikal antar batas piksel komponen. Setelah seluruh bingkai terpisah utuh, setiap bingkai dinormalisasi ukurannya dengan penjangkaran pusat bawah sehingga langsung siap digunakan di \textit{game engine}.
 
 \section{Metodologi Studi Komparatif}
 \label{sec_metodologi}
