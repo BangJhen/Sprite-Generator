@@ -46,6 +46,9 @@ sprite sheet 2D, pixel art, studi komparatif, Together AI, karakter humanoid, ef
 \section{Pendahuluan}
 \label{sec_pendahuluan}
 
+\subsection{Latar Belakang}
+\label{subsec_latar_belakang}
+
 Industri gim digital berkembang pesat dengan dominasi kuat dari pengembang independen. Laporan Sensor Tower dan VG Insights mencatat bahwa gim indie menyumbang sekitar 98,9\% rilis di Steam, 58\% kopi terjual, serta pendapatan \$4 miliar atau sekitar 48\% total pendapatan gim penuh Steam pada sembilan bulan pertama 2024~\cite{sensortower2024indie}. Di balik pertumbuhan tersebut, produksi aset visual atau \textit{game art} menjadi beban terbesar bagi studio kecil yang bekerja dengan dana terbatas dan perangkat komputasi tanpa GPU khusus.
 
 Pada gim independen 2D, gaya \textit{pixel art} sangat diminati karena tampilannya yang khas dan ringan. Namun secara teknis, animasi \textit{pixel art} 2D tidak dapat memakai deformasi \textit{mesh} halus karena merusak ketajaman tepi piksel, sehingga setiap aksi seperti berjalan, melompat, meninju, atau menebas wajib digambar manual bingkai demi bingkai menjadi \textit{sprite sheet}. Beban ini makin berat pada karakter humanoid bersenjata karena bentuk senjata, genggaman tangan, dan lintasan gerak harus tetap konsisten di setiap bingkai.
@@ -85,14 +88,46 @@ Ruang lingkup penelitian ini dibatasi pada ketentuan berikut.
 \section{Tinjauan Pustaka}
 \label{sec_tinjauan_pustaka}
 
-\subsection{Difusi Video dan Sprite Sheet Berbasis Panduan Pose}
-% TODO: Bahas Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, dan One to All Animation~\cite{shi2025onetoall}.
+\subsection{Penelitian Terkait}
+\label{subsec_penelitian_terkait}
 
-\subsection{Dekomposisi Layer Citra Tunggal}
-% TODO: Bahas metode SeeThrough~\cite{lin2026seethrough} dan keterbatasannya pada pixel art.
+Upaya otomatisasi animasi karakter 2D dari satu gambar referensi berkembang melalui beberapa jalur riset utama. Pada jalur difusi video berbasis panduan pose, Hu dkk.\ memperkenalkan \textit{Animate Anyone} yang memadukan \textit{ReferenceNet}, \textit{Pose Guider}, dan modul gerak temporal untuk menjaga konsistensi tampilan karakter antarbingkai~\cite{hu2024animateanyone}. Pengembangan lanjutannya pada \textit{Animate Anyone 2} memperluas kemampuan interaksi karakter terhadap lingkungan sekitar dengan fidelitas gerak yang lebih tinggi~\cite{hu2025animateanyone2}. Untuk domain gim secara khusus, Hsieh dkk.\ merumuskan tugas generasi \textit{sprite sheet} melalui \textit{Sprite Sheet Diffusion} yang mengadaptasi arsitektur panduan pose pada himpunan data karakter gim terkurasi~\cite{hsieh2024spritesheet}. Sementara itu, Shi dkk.\ mengusulkan \textit{One to All Animation} guna mengatasi ketidaksejajaran tata letak antara citra referensi dan kerangka pose target~\cite{shi2025onetoall}. Meskipun efektif pada karakter bergaya ilustrasi resolusi menengah, kelompok metode difusi video ini menuntut memori GPU lokal yang besar dan kerap memunculkan keburaman piksel pada aset \textit{pixel art}.
 
-\subsection{Layanan Inferensi Awan dan Model Generasi Citra Multimodal}
-% TODO: Bahas ekosistem model citra di Together AI serta perbandingan biaya dengan API/SaaS komersial~\cite{together2026pricing,google2026pricing,openai2026pricing,fal2026pricing,pixellab,retrodiffusion,ludoai}.
+Jalur penelitian kedua memanfaatkan dekomposisi lapisan gambar untuk animasi berbasis kerangka 2D. Lin dkk.\ mengembangkan \textit{SeeThrough} yang memecah satu ilustrasi karakter menjadi lapisan bagian tubuh RGBA terpisah lengkap dengan estimasi urutan kedalaman guna mendukung alur kerja \textit{rigging}~\cite{lin2026seethrough}. Akan tetapi, pada karakter \textit{pixel art} humanoid berpakaian gelap atau membawa properti senjata, dekomposisi otomatis rentan meninggalkan lubang oklusi dan tidak dapat menyintesis perubahan sudut pandang saat aksi dinamis berlangsung.
+
+Di luar jalur akademik, ekosistem layanan awan dan perangkat komersial menawarkan akses sintesis aset tanpa kebutuhan GPU lokal. Platform khusus aset gim seperti PixelLab menyediakan generator \textit{pixel art} dengan skema langganan bulanan~\cite{pixellab}. Layanan lain seperti Retro Diffusion menawarkan ekstensi khusus Aseprite berbasis kredit awan~\cite{retrodiffusion}. Selain itu, Ludo.ai menggabungkan pembuatan \textit{sprite} animasi ke dalam paket langganan berjenjang~\cite{ludoai}. Di sisi lain, penyedia API generasi citra multimodal umum seperti Google AI, OpenAI, fal.ai, dan Together AI membuka akses berbagai model lintas pengembang dengan biaya per gambar yang transparan~\cite{together2026pricing}. Namun hingga saat ini, belum tersedia studi komparatif terkontrol yang mengevaluasi kompromi biaya dan kualitas antarmodel awan di Together AI secara khusus untuk \textit{sprite sheet} \textit{pixel art} humanoid bersenjata maupun tanpa senjata. Ringkasan posisi penelitian ini terhadap studi terdahulu disajikan pada Tabel~\ref{tab_posisi_penelitian}.
+
+\begin{table}[t]
+\centering
+\caption{Perbandingan Posisi Penelitian terhadap Studi Terdahulu}
+\label{tab_posisi_penelitian}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Pendekatan & Tanpa GPU & Uji Senjata & Uji Biaya & Siap Engine \\
+\midrule
+Difusi Video~\cite{hu2024animateanyone} & Tidak & Terbatas & Tidak & Tidak \\
+Sprite Diffusion~\cite{hsieh2024spritesheet} & Tidak & Terbatas & Tidak & Sebagian \\
+Dekomposisi Layer~\cite{lin2026seethrough} & Tidak & Tidak & Tidak & Sebagian \\
+Platform SaaS~\cite{pixellab} & Ya & Terbatas & Tidak & Ya \\
+Studi Ini (Together AI) & Ya & Ya & Ya & Ya \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Dasar Teori}
+\label{subsec_dasar_teori}
+
+\subsubsection{Sprite Sheet dan Pixel Art 2D}
+\textit{Pixel art} merupakan bentuk seni grafis digital yang disusun pada kisi piksel beresolusi rendah dengan garis tepi tegas dan palet warna terkendali. Dalam pengembangan gim 2D, rangkaian bingkai animasi suatu aksi dikemas ke dalam satu berkas citra terpadu bernama \textit{sprite sheet} beserta berkas metadata JSON yang memuat koordinat tiap bingkai, durasi putar, serta titik jangkar kaki (\textit{pivot}) agar karakter tetap menapak stabil di layar permainan.
+
+\subsubsection{Model Generasi Citra Multimodal Berbasis Awan}
+Model generasi citra multimodal modern mampu menerima citra referensi dan instruksi teks secara bersamaan untuk menghasilkan variasi visual baru yang mempertahankan identitas objek masukan. Melalui platform inferensi awan seperti Together AI, pengembang dapat mengakses beragam keluarga model mulai dari kelas hemat hingga kelas unggulan melalui satu antarmuka API seragam tanpa memerlukan perangkat keras GPU lokal~\cite{together2026pricing}. Skema pembayaran per permintaan menjadikan pendekatan sintesis satu panggilan untuk seluruh kisi animasi jauh lebih hemat dibandingkan pemanggilan terpisah per bingkai.
+
+\subsubsection{Structured Grid Prompting}
+\textit{Structured grid prompting} adalah teknik penyusunan instruksi teks terstruktur yang memetakan urutan pose animasi ke dalam tata letak kisi tetap seperti 4 kali 2, 4 kali 3, atau 4 kali 4 pada latar putih polos. Protokol ini menyertakan aturan isolasi margin antarbingkai, penjagaan proporsi properti senjata, serta aturan pengembalian pose awal dan akhir ke posisi diam agar transisi animasi berlangsung mulus tanpa patah.
+
+\subsubsection{Pemotongan Lokal Deterministik}
+Keluaran mentah model awan berupa satu lembar kisi utuh harus diolah menjadi aset siap pakai melalui algoritma pemotongan deterministik di CPU lokal. Tahapan utamanya meliputi deteksi warna latar berbasis median tepi dalam, pembersihan garis kisi seragam, deteksi celah adaptif, ekstraksi latar transparan RGBA, pengikatan komponen efek terdekat secara dua dimensi agar tidak bocor antarbingkai, serta normalisasi kanvas dengan penjangkaran pusat bawah.
 
 \section{Metodologi Studi Komparatif}
 \label{sec_metodologi}
