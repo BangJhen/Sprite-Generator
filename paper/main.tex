@@ -55,35 +55,31 @@ Pada gim independen 2D, gaya \textit{pixel art} sangat diminati karena tampilann
 
 Untuk mempercepat produksi aset, AI generatif mulai banyak dilirik, tetapi adopsinya masih menghadapi paradoks. Survei \textit{GDC State of the Game Industry} 2026 mencatat 40\% pelaku industri gim telah memakai AI generatif, namun 55\% pengembang tetap memandang negatif dampaknya terhadap kualitas karya visual~\cite{gamesindustry2026gdc}. Kesenjangan ini menegaskan urgensi evaluasi empiris atas kelayakan animasi \textit{pixel art} berbasis AI.
 
-Pendekatan otomatisasi sebelumnya seperti difusi \textit{sprite} berbasis panduan pose umumnya menuntut GPU lokal berkapasitas besar dan rawan menimbulkan \textit{pixel melting}~\cite{hsieh2024spritesheet}. Sementara itu, metode dekomposisi \textit{layer} citra tunggal kerap menyisakan lubang \textit{occlusion} pada pakaian gelap dan kurang mampu menangani perubahan sudut pandang~\cite{lin2026seethrough}. Sebagai alternatif yang lebih terjangkau tanpa perangkat keras berat, platform \textit{cloud inference} Together AI menyediakan beragam model generasi citra dengan tarif mulai dari \$0,003 hingga \$0,053 per gambar, sehingga satu \textit{grid} \textit{sprite sheet} penuh berisi 8 hingga 16 \textit{frame} dapat dihasilkan dalam satu panggilan API~\cite{together2026pricing}. Meskipun demikian, belum ada studi komparatif sistematis yang mengukur kompromi biaya dan kualitas antarmodel \textit{cloud} di Together AI untuk karakter humanoid bersenjata maupun tanpa senjata. Dengan menghadirkan tolok ukur empiris berbasis \textit{cloud} yang efisien biaya, penelitian ini juga berkontribusi terhadap \textit{Sustainable Development Goals} (SDGs), khususnya SDG 8 (\textit{Decent Work and Economic Growth}) dalam memberdayakan daya saing pelaku ekonomi kreatif indie serta SDG 9 (\textit{Industry, Innovation, and Infrastructure}) melalui akses inovasi AI yang inklusif tanpa keharusan memiliki infrastruktur GPU lokal.
+Pendekatan otomatisasi sebelumnya seperti difusi \textit{sprite} berbasis panduan pose umumnya menuntut GPU lokal berkapasitas besar, waktu \textit{inference} panjang, dan rawan menimbulkan \textit{pixel melting}~\cite{hsieh2024spritesheet}. Sementara itu, metode dekomposisi \textit{layer} citra tunggal kerap menyisakan lubang \textit{occlusion} pada pakaian gelap dan kurang mampu menangani perubahan sudut pandang saat aksi dinamis berlangsung~\cite{lin2026seethrough}.
 
-\subsection{Rumusan Masalah}
-\label{subsec_rumusan_masalah}
-\begin{enumerate}
-    \item Bagaimana perbandingan kualitas visual yang mencakup konsistensi identitas, keutuhan properti senjata, ketajaman piksel, serta koherensi temporal antarmodel generasi citra \textit{cloud} di Together AI pada karakter humanoid 2D.
-    \item Bagaimana hubungan kompromi antara biaya panggilan API dan kualitas hasil animasi dari model kelas hemat hingga model unggulan di Together AI.
-    \item Sejauh mana protokol \textit{structured grid prompting} dan \textit{deterministic local slicing} mampu menstabilkan keluaran model \textit{cloud} berbiaya rendah agar layak pakai di \textit{game engine}.
-\end{enumerate}
+Untuk mengatasi keterbatasan tersebut tanpa ketergantungan pada perangkat keras GPU lokal, penelitian ini mengusulkan studi komparatif terkontrol terhadap berbagai model generasi citra multimodal yang diakses secara cepat melalui platform \textit{cloud inference} Together AI dengan tarif mulai dari \$0,003 hingga \$0,053 per gambar~\cite{together2026pricing}. Seluruh model diuji di bawah protokol seragam berupa \textit{structured grid prompting} satu panggilan API untuk menghasilkan 8 hingga 16 \textit{frame} sekaligus dan \textit{deterministic local slicing} di CPU lokal guna memetakan kompromi biaya dan kualitas visual pada karakter humanoid tanpa properti maupun humanoid bersenjata.
 
-\subsection{Tujuan dan Manfaat Penelitian}
+\subsection{Tujuan dan Manfaat}
 \label{subsec_tujuan_manfaat}
-Tujuan dan manfaat penelitian ini dirinci sebagai berikut.
-\begin{enumerate}
-    \item Membandingkan kinerja dan rasio biaya terhadap kualitas dari berbagai model generasi citra berbasis \textit{cloud} di Together AI pada karakter humanoid tanpa properti dan humanoid dengan properti senjata.
-    \item Memvalidasi efektivitas \textit{structured grid prompting} serta \textit{deterministic local slicing} dalam menekan artefak visual pada model berbiaya rendah.
-    \item Memberikan panduan praktis berbasis data bagi pengembang gim indie untuk memilih model \textit{cloud} paling ekonomis tanpa mengorbankan kualitas aset, sejalan dengan SDG 8 dan SDG 9.
-    \item Menyediakan kerangka evaluasi komparatif yang dapat direproduksi beserta analisis pola kegagalan sintesis \textit{sprite sheet} sebagai rujukan akademik bagi riset selanjutnya.
-\end{enumerate}
+
+Penelitian ini bertujuan membandingkan kinerja kualitas visual dan efisiensi biaya antarmodel generasi citra berbasis \textit{cloud} di Together AI pada karakter humanoid 2D tanpa properti dan bersenjata, sekaligus memvalidasi efektivitas protokol \textit{structured grid prompting} serta \textit{deterministic local slicing} untuk menstabilkan keluaran model berbiaya rendah agar siap pakai di \textit{game engine}. Berikut adalah beberapa manfaat dari penelitian ini.
+\begin{itemize}
+    \item Memberikan panduan praktis berbasis data bagi pengembang gim independen untuk memilih model \textit{cloud} paling ekonomis tanpa mengorbankan konsistensi visual aset animasi.
+    \item Menurunkan hambatan biaya produksi aset digital guna memperkuat daya saing studio kecil dan pelaku ekonomi kreatif, sejalan dengan \textit{Sustainable Development Goals} (SDG) ke 8.
+    \item Mendorong demokratisasi inovasi teknologi AI kreatif yang inklusif melalui pemanfaatan \textit{cloud inference} tanpa keharusan memiliki infrastruktur GPU lokal mahal, sejalan dengan SDG ke 9.
+    \item Menyediakan kerangka evaluasi komparatif yang dapat direproduksi beserta analisis pola kegagalan sintesis \textit{sprite sheet} sebagai rujukan bagi penelitian lanjutan.
+\end{itemize}
 
 \subsection{Batasan Penelitian}
 \label{subsec_batasan_penelitian}
-Ruang lingkup penelitian ini dibatasi pada ketentuan berikut.
-\begin{enumerate}
+
+Berikut adalah batasan yang ditetapkan dalam penelitian ini.
+\begin{itemize}
     \item Seluruh model generatif yang dibandingkan berasal secara eksklusif dari platform Together AI dan dijalankan melalui layanan \textit{cloud API} cepat, tanpa menjalankan eksperimen model lokal maupun difusi video berat berbasis GPU terpisah.
     \item Karakter uji dibatasi pada humanoid 2D bergaya \textit{pixel art} tanpa properti dan humanoid dengan properti senjata.
     \item Masukan berupa satu citra referensi statis beserta deskripsi teks aksi, dengan keluaran berupa \textit{frame} RGBA, \textit{sprite sheet}, dan metadata JSON standar \textit{game engine}.
     \item Studi ini berfokus pada evaluasi komparatif biaya, kualitas, dan pola kegagalan lintas model \textit{cloud} sesuai tarif publik yang berlaku, tanpa melatih bobot model difusi baru dari awal.
-\end{enumerate}
+\end{itemize}
 
 \section{Kajian Pustaka}
 \label{sec_kajian_pustaka}
