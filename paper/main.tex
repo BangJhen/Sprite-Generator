@@ -198,7 +198,7 @@ dengan $N_{\text{usable}}$ menyatakan jumlah \textit{frame} dalam satu \textit{s
 \subsection{Metode Eksperimen}
 \label{subsec_metode_eksperimen}
 
-Eksperimen dilaksanakan mengikuti alur terstruktur pada Gambar~\ref{fig_experiment_flow}. Seluruh pengujian generatif dijalankan secara eksklusif melalui layanan \textit{cloud API} Together AI terhadap lima model generasi citra multimodal dari kelas biaya terendah hingga unggulan sebagaimana tercantum pada Tabel~\ref{tab_model_together}.
+Eksperimen dilaksanakan mengikuti arsitektur sistem dan alur eksperimen pada Gambar~\ref{fig_experiment_flow}. Pada tahap preparasi masukan, sistem menerima dua masukan paralel berupa citra referensi karakter 2D \textit{pixel art} (kategori \textit{unarmed} dan \textit{armed}) serta \textit{prompting} animasi terstruktur (\textit{structured grid prompt} 4 kali 2). Kedua masukan tersebut digabungkan dalam satu permintaan \textit{cloud API} secara eksklusif pada platform Together AI terhadap lima model generasi citra multimodal dari kelas biaya terendah hingga unggulan sebagaimana tercantum pada Tabel~\ref{tab_model_together}.
 
 \begin{table}[!t]
 \centering
