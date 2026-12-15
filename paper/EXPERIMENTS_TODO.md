@@ -1,112 +1,98 @@
-# Daftar Eksperimen Lanjutan — Paper Studi Komparatif Sprite Sheet 2D (Together AI Cloud)
+# Rencana Eksperimen Final — Opsi B (6 Provider Together AI Cloud)
 
-Dokumen ini mencatat seluruh eksperimen **100% Cloud API Together AI** (tanpa model lokal / tanpa *Animate Anyone*) yang sudah selesai dan yang masih perlu dijalankan untuk melengkapi **BAB IV (Hasil Eksperimen)** dan **BAB V (Analisis)** pada [paper/main.tex](main.tex).
-
----
-
-## Ringkasan Status Saat Ini
-
-| Status | Jumlah Run | Sumber Data |
-|---|---:|---|
-| Selesai (Tersimpan) | 37 run | `output/studio_jobs/history.db` (`FLUX.2 Dev`: 1, `Seedream 4.0`: 1, `Gemini 2.5 Flash`: 35) |
-| Belum Dijalankan | 26 run (prioritas utama) | Estimasi total biaya **~$1,06** (~3–5 menit via Together AI Cloud) |
+Dokumen ini merinci **daftar 6 model (1 model per provider)**, **gambar referensi**, **teks prompt terkunci**, serta **matriks 36 run** (5 sudah tersimpan + 31 sisa) sebelum eksekusi API dijalankan.
 
 ---
 
-## Batch 1 — Lengkapi 5/5 Model pada Aksi `punch` (Tabel IV & Gambar 3–4)
-**Target:** Mengganti nilai `tba` pada **Tabel IV** dan melengkapi titik kurva Pareto pada **Gambar 4** serta baris tambahan pada **Gambar 3**.
-**Karakter Referensi:** `Chibi Character in Blue Shirt.png` (Humanoid Tanpa Properti, `4x2` / 8 frame).
+## 1. Daftar 6 Model Cloud Together AI (1 Wakil per Provider)
 
-- [x] `black-forest-labs/FLUX.2-dev` — `punch` (`job_id: edc3550f34`, `$0,015`, 13,05 s, `S_id=0,873`, 5/8 usable)
-- [x] `ByteDance-Seed/Seedream-4.0` — `punch` (`job_id: 3b011982da`, `$0,030`, 30,29 s, `S_id=0,585`, 6/8 usable)
-- [x] `google/flash-image-2.5` — `punch` (`job_id: ca5e2fba56`, `$0,039`, 11,29 s, `S_id=0,918`, 8/8 usable)
-- [ ] `google/flash-image-3.1` — `punch` (est. `$0,047`)
-- [ ] `openai/gpt-image-2` — `punch` (est. `$0,053`)
+| No | Provider | Model ID Together AI | Kelas | Biaya / Sheet | Sudah Ada | Sisa Run | Est. Biaya |
+|---|---|---|---|---:|---:|---:|---:|
+| 1 | Black Forest Labs | `black-forest-labs/FLUX.2-dev` | Ekonomis | `$0,015` | 1 | 5 | `$0,075` |
+| 2 | ByteDance | `ByteDance-Seed/Seedream-4.0` | Menengah | `$0,030` | 1 | 5 | `$0,150` |
+| 3 | Wan-AI | `Wan-AI/Wan2.6-image` | Menengah | `$0,030` | 0 | 6 | `$0,180` |
+| 4 | OpenAI | `openai/gpt-image-1.5` | Menengah Atas | `$0,034` | 0 | 6 | `$0,204` |
+| 5 | Qwen | `Qwen/Qwen-Image-2.0` | Menengah Atas | `$0,035` | 0 | 6 | `$0,210` |
+| 6 | Google | `google/flash-image-2.5` | Seimbang | `$0,039` | 3 | 3 | `$0,117` |
+| | **Total Matriks (36 Run)** | | | | **5** | **31** | **`$0,936`** |
 
-**Subtotal Batch 1:** 2 panggilan API (~**$0,10**)
-
----
-
-## Batch 2 — Komparasi Kategori Humanoid Bersenjata (`Armed`)
-**Target:** Mengukur skor rubrik integritas properti senjata **$S_{\text{prop}}$ (skala 1–5)** lintas seluruh 5 model + gambar perbandingan visual kategori bersenjata untuk **BAB IV.B**.
-**Karakter Referensi:** `assets/Tactical-Commando.png` (Humanoid Dengan Senjata, `4x2` / 8 frame).
-
-### Aksi `shoot` (5 model)
-- [ ] `black-forest-labs/FLUX.2-dev` — `shoot` (`$0,015`)
-- [ ] `ByteDance-Seed/Seedream-4.0` — `shoot` (`$0,030`)
-- [ ] `google/flash-image-2.5` — `shoot` (`$0,039`)
-- [ ] `google/flash-image-3.1` — `shoot` (`$0,047`)
-- [ ] `openai/gpt-image-2` — `shoot` (`$0,053`)
-
-### Aksi `walk` dengan senjata (5 model)
-- [ ] `black-forest-labs/FLUX.2-dev` — `walk` (`$0,015`)
-- [ ] `ByteDance-Seed/Seedream-4.0` — `walk` (`$0,030`)
-- [ ] `google/flash-image-2.5` — `walk` (`$0,039`)
-- [ ] `google/flash-image-3.1` — `walk` (`$0,047`)
-- [ ] `openai/gpt-image-2` — `walk` (`$0,053`)
-
-*(Opsional jika anggaran masih longgar: tambahkan `idle` & `guard` pada `Tactical-Commando.png` untuk 5 model = +10 run / `~$0,37`.)*
-
-**Subtotal Batch 2:** 10 panggilan API (~**$0,37**)
+*(Catatan: Ablasi Naive Slicing vs. Deterministic Local Slicing pada seluruh 36 `raw_sheet.png` dijalankan di CPU lokal = `$0,00` gratis.)*
 
 ---
 
-## Batch 3 — Uji Generalisasi Karakter Tanpa Properti Kedua (`Unarmed`)
-**Target:** Membuktikan temuan konsisten di lebih dari 1 karakter (tidak bias ke 1 gaya *chibi* saja).
-**Karakter Referensi:** `assets/Adventurer-with-Backpack.png` (`4x2` / 8 frame).
+## 2. Daftar Gambar Referensi Karakter Uji (2 Karakter Kontras)
 
-### Aksi `walk` (5 model)
-- [ ] `black-forest-labs/FLUX.2-dev` — `walk` (`$0,015`)
-- [ ] `ByteDance-Seed/Seedream-4.0` — `walk` (`$0,030`)
-- [ ] `google/flash-image-2.5` — `walk` (`$0,039`)
-- [ ] `google/flash-image-3.1` — `walk` (`$0,047`)
-- [ ] `openai/gpt-image-2` — `walk` (`$0,053`)
+1. **Karakter A — Humanoid Tanpa Properti (`Unarmed`)**:
+   - File: `output/studio_jobs/ca5e2fba56/reference.png` (*Chibi Character in Blue Shirt*)
+   - Ciri: Gaya *pixel art* 3/4 samping, kemeja biru, celana gelap, kacamata, tangan kosong (tanpa senjata/properti).
+   - Aksi uji: `walk`, `jump`, `punch` (`4x2` = 8 frame, `facing=right`).
 
-### Aksi `jump` (5 model)
-- [ ] `black-forest-labs/FLUX.2-dev` — `jump` (`$0,015`)
-- [ ] `ByteDance-Seed/Seedream-4.0` — `jump` (`$0,030`)
-- [ ] `google/flash-image-2.5` — `jump` (`$0,039`)
-- [ ] `google/flash-image-3.1` — `jump` (`$0,047`)
-- [ ] `openai/gpt-image-2` — `jump` (`$0,053`)
-
-**Subtotal Batch 3:** 10 panggilan API (~**$0,37**)
+2. **Karakter B — Humanoid Dengan Properti / Senjata (`Armed / With Props`)**:
+   - **Catatan Penting:** `assets/Tactical-Commando.png` setelah dicek visual ternyata **tangan kosong tanpa senapan** dan menghadap depan (*front-facing*).
+   - **Pilihan Karakter B yang sudah tersedia di repo:**
+     - **Pilihan B1 (Rekomendasi — gaya 100% setara Chibi Blue):** `output/studio_jobs/characters/21e17f3c2a/reference.png` (*Pixel Tech Adventurer with Leaf Cloak*) — memegang **buku sihir/grimoire + lentera gantung + jubah & ransel**, aksi serangan: `magic_cast` (atau `sword_slash`).
+     - **Pilihan B2:** `assets/pixel_character_reference.png` (*Red-Cloak Pixel Swordsman*) — membawa **pedang di punggung**, aksi serangan: `sword_slash`.
+     - **Pilihan B3:** Gunakan gambar karakter bersenjata baru pilihan Anda (misal karakter memegang pedang/senapan di tangan) sebelum eksekusi dimulai.
 
 ---
 
-## Batch 4 — Studi Ablasi Kuantitatif Terkontrol (Tabel VI / BAB IV.C)
-**Target:** Angka kuantitatif sebelum vs. sesudah untuk membuktikan kontribusi **Structured Grid Prompting** dan **Local CPU Slicing Pipeline**.
+## 3. Prompt Terkunci (Identik untuk Seluruh 6 Model)
 
-### Ablasi A: *Naive Prompt* vs. *Structured Grid Prompting* (4 panggilan API)
-- [ ] `FLUX.2 Dev` — *naive prompt* (tanpa aturan isolasi margin & *loop*) pada `punch` (`$0,015`)
-- [ ] `Gemini 2.5 Flash` — *naive prompt* pada `punch` (`$0,039`)
-- [ ] `FLUX.2 Dev` — *naive prompt* pada `Tactical-Commando.png` (`shoot`, `$0,015`)
-- [ ] `Gemini 2.5 Flash` — *naive prompt* pada `Tactical-Commando.png` (`shoot`, `$0,039`)
+Seluruh model menerima *wrapper* `Structured Grid Prompting` `4x2` (8 frame, latar putih polos, isolasi margin sel, kunci konsistensi identitas) dari `backend/services/cloud_generator.py` dengan deskripsi aksi terkunci berikut:
 
-### Ablasi B: *Naive Grid Slicing* vs. *Deterministic Local Slicing* (CPU lokal — **$0,00**)
-- [ ] Jalankan ulang pemotongan *naive equal-split* (tanpa Persamaan 2 *Strip Grid Lines* dan tanpa Persamaan 3 *2D VFX Chaining*) pada seluruh `raw_sheet.png` yang sudah tersimpan (`idle`, `punch`, `sword_slash`, `shoot`).
-- [ ] Bandingkan selisih `Usable Frame`, `S_temp`, dan `C_eff` lalu rangkum ke **Tabel VI**.
+### Aksi 1 — `walk` (Berjalan, 8 frame)
+```text
+smooth 8-frame casual side-view walking cycle: Frame 1 right foot forward heel strike, Frame 2 down weight shift, Frame 3 passing leg stride, Frame 4 push-off high point, Frame 5 left foot forward heel strike, Frame 6 down weight shift, Frame 7 passing leg stride, Frame 8 push-off back to loop
+```
 
-**Subtotal Batch 4:** 4 panggilan API (~**$0,11**) + evaluasi CPU lokal gratis
+### Aksi 2 — `jump` (Melompat, 8 frame)
+```text
+8-frame side-view jump sequence: Frame 1 standing ready, Frame 2 deep crouch anticipation, Frame 3 upward launch stretch, Frame 4-5 high airborne jump apex with knees tucked, Frame 6 descending pose, Frame 7 landing squash absorb, Frame 8 recover standing
+```
+
+### Aksi 3A — `punch` (Attack untuk Karakter A `Unarmed`, 8 frame)
+```text
+8-frame unarmed melee punch attack: Frame 1 fighting stance, Frame 2 rear fist wind-up twist, Frame 3-5 explosive forward lunge punch with full arm extension, Frame 6 follow-through, Frame 7-8 pull back to fighting stance
+```
+
+### Aksi 3B — `attack` (untuk Karakter B `Armed / With Props`, 8 frame)
+- Jika **pedang (`sword_slash`)**:
+```text
+Frame 1 ready stance with sword, Frame 2-3 draw sword overhead wind-up, Frame 4-6 dynamic forward lunge sword slash with bright pixel slash arc, Frame 7-8 recovery back to ready stance
+```
+- Jika **buku sihir (`magic_cast`)**:
+```text
+8-frame side-view magic spell cast holding the grimoire book: Frame 1 ready stance holding book open, Frame 2-3 raise hand and channel glowing green pixel magic energy from book, Frame 4-6 unleash bright forward magic energy burst while gripping book steadily, Frame 7-8 lower hand and return to ready stance
+```
 
 ---
 
-## Ringkasan Total Estimasi Biaya Eksperimen Lanjutan
+## 4. Matriks Eksekusi 36 Run (5 Selesai + 31 Sisa)
 
-| Batch | Jumlah Panggilan API | Estimasi Biaya | Luaran di Paper |
-|---|---:|---:|---|
-| Batch 1 (Lengkapi `punch` 5/5) | 2 | ~$0,10 | Tabel IV, Gambar 3, Gambar 4 |
-| Batch 2 (Humanoid Bersenjata) | 10 | ~$0,37 | Skor $S_{\text{prop}}$ & Gambar visual senjata |
-| Batch 3 (Generalisasi Karakter ke-2) | 10 | ~$0,37 | Validasi lintas karakter tanpa properti |
-| Batch 4 (Ablasi Prompt & Slicer) | 4 | ~$0,11 | Tabel VI ablasi kuantitatif BAB IV.C |
-| **Total Prioritas Utama** | **26** | **~$0,95** | **Data 100% lengkap BAB IV & BAB V** |
+### Karakter A — Chibi Blue (`Unarmed`)
+| Model | `walk` | `jump` | `punch` |
+|---|---|---|---|
+| `black-forest-labs/FLUX.2-dev` | [ ] Run | [ ] Run | [x] `edc3550f34` |
+| `ByteDance-Seed/Seedream-4.0` | [ ] Run | [ ] Run | [x] `3b011982da` |
+| `Wan-AI/Wan2.6-image` | [ ] Run | [ ] Run | [ ] Run |
+| `openai/gpt-image-1.5` | [ ] Run | [ ] Run | [ ] Run |
+| `Qwen/Qwen-Image-2.0` | [ ] Run | [ ] Run | [ ] Run |
+| `google/flash-image-2.5` | [x] `fa0652401b` | [x] `4de673397d` | [x] `ca5e2fba56` |
+
+### Karakter B — Karakter Bersenjata / Properti (`Armed / Props`)
+| Model | `walk` | `jump` | `attack` (`sword_slash` / `magic_cast`) |
+|---|---|---|---|
+| `black-forest-labs/FLUX.2-dev` | [ ] Run | [ ] Run | [ ] Run |
+| `ByteDance-Seed/Seedream-4.0` | [ ] Run | [ ] Run | [ ] Run |
+| `Wan-AI/Wan2.6-image` | [ ] Run | [ ] Run | [ ] Run |
+| `openai/gpt-image-1.5` | [ ] Run | [ ] Run | [ ] Run |
+| `Qwen/Qwen-Image-2.0` | [ ] Run | [ ] Run | [ ] Run |
+| `google/flash-image-2.5` | [ ] Run | [ ] Run | [ ] Run |
 
 ---
 
-## Catatan Metrik yang Wajib Dicatat Setiap Run
-Setiap kali menjalankan batch di atas, skrip evaluasi otomatis menyimpan:
-1. `S_id` (*Identity Consistency Score*, Persamaan 4)
-2. `S_sharp` (*Pixel Sharpness Ratio*)
-3. `S_temp` (*Temporal Smoothness & Foot Pivot Stability*)
-4. `S_prop` (*Weapon / Prop Integrity*, skala 1–5 khusus kategori `Armed`)
-5. `N_usable` (*Usable Frame Yield* dari 8 frame) & `C_eff` (Persamaan 5)
-6. `elapsed_seconds` (*Cloud API Latency*) & `cost_usd`
+## 5. Ablasi CPU Lokal (Gratis — `$0,00`)
+Setelah 36 `raw_sheet.png` terkumpul:
+- [ ] Jalankan pemotongan *Naive Equal-Split* vs. *Deterministic Local Slicing* (Persamaan 2 & Persamaan 3) pada seluruh 36 lembar mentah.
+- [ ] Hitung otomatis `S_id`, `S_sharp`, `S_temp`, `N_usable`, `C_eff`, `Latency`, serta rubrik `S_prop` (1–5) untuk Karakter B.
+- [ ] Ekspor otomatis Tabel IV, Tabel V, Tabel VI, Gambar 3 (perbandingan visual 6 model), dan Gambar 4 (kurva Pareto 6 provider).
