@@ -12,6 +12,7 @@
 \usepackage[hyphens]{url}
 \usepackage[hidelinks]{hyperref}
 \def\UrlBreaks{\do\/\do-}
+\raggedbottom
 
 \renewcommand{\abstractname}{Abstrak}
 \renewcommand{\IEEEkeywordsname}{Kata Kunci}
@@ -132,9 +133,9 @@ dengan $C_{\text{sheet}}$ menyatakan tarif satu panggilan API untuk satu \textit
 
 Keluaran mentah dari model \textit{cloud} berupa satu lembar \textit{grid} utuh perlu diolah menjadi aset siap impor melalui algoritma \textit{deterministic local slicing} di CPU lokal. Alur interaksi antara pengguna, layanan \textit{cloud} Together AI, dan pemrosesan CPU lokal tersebut dirangkum dalam diagram aktivitas UML pada Gambar~\ref{fig_pipeline_overview}.
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.86\columnwidth]{figures/fig1_pipeline_overview.pdf}
+\includegraphics[width=0.82\columnwidth]{figures/fig1_pipeline_overview.pdf}
 \caption{Diagram aktivitas UML alur sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D melalui Together AI \textit{cloud} dan \textit{deterministic local slicing}.}
 \label{fig_pipeline_overview}
 \end{figure}
