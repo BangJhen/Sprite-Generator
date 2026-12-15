@@ -36,11 +36,11 @@ muhammadammarridho@student.telkomuniversity.ac.id}
 \maketitle
 
 \begin{abstract}
-Produksi \textit{sprite sheet} \textit{pixel art} 2D yang konsisten dari satu gambar referensi karakter humanoid masih menjadi hambatan utama bagi pengembang gim independen dengan anggaran terbatas dan perangkat tanpa GPU. Makalah ini menyajikan studi komparatif terhadap empat paradigma animasi 2D, yaitu \textit{procedural 2D rigging}, \textit{pose guided video diffusion}, dekomposisi layer citra tunggal, dan sintesis \textit{sprite sheet} multimodal satu panggilan API, sekaligus mengevaluasi model generasi citra kelas hemat hingga unggulan di bawah protokol \textit{structured prompting} dan pemotongan lokal deterministik. Ruang lingkup pengujian dibatasi pada \textbf{humanoid tanpa properti} dan \textbf{humanoid dengan properti senjata} guna memetakan keseimbangan optimal antara efisiensi biaya API dan kualitas visual.
+Produksi \textit{sprite sheet} \textit{pixel art} 2D yang konsisten dari satu gambar referensi karakter humanoid masih menjadi hambatan utama bagi pengembang gim independen dengan anggaran terbatas dan perangkat komputasi tanpa GPU khusus. Makalah ini menyajikan studi komparatif terhadap beragam model generasi citra yang diakses melalui layanan awan Together AI dari kelas hemat hingga unggulan di bawah protokol \textit{structured prompting} satu panggilan API dan pemotongan lokal deterministik yang seragam. Ruang lingkup pengujian dibatasi pada \textbf{humanoid tanpa properti} dan \textbf{humanoid dengan properti senjata} guna memetakan keseimbangan optimal antara efisiensi biaya API dan kualitas visual, sekaligus mendukung target \textit{Sustainable Development Goals} (SDGs) poin 8 dan poin 9 dalam mendorong pertumbuhan ekonomi kreatif serta demokratisasi inovasi digital yang terjangkau.
 \end{abstract}
 
 \begin{IEEEkeywords}
-sprite sheet 2D, pixel art, studi komparatif, citra multimodal, humanoid, efisiensi biaya
+sprite sheet 2D, pixel art, studi komparatif, Together AI, karakter humanoid, efisiensi biaya, SDGs
 \end{IEEEkeywords}
 
 \section{Pendahuluan}
@@ -52,39 +52,47 @@ Pada gim independen 2D, gaya \textit{pixel art} sangat diminati karena tampilann
 
 Untuk mempercepat produksi aset, AI generatif mulai banyak dilirik, tetapi adopsinya masih menghadapi paradoks. Survei \textit{GDC State of the Game Industry} 2026 mencatat 40\% pelaku industri gim telah memakai AI generatif, namun 55\% pengembang tetap memandang negatif dampaknya terhadap kualitas karya visual~\cite{gamesindustry2026gdc}. Kesenjangan ini menegaskan urgensi evaluasi empiris atas kelayakan animasi \textit{pixel art} berbasis AI.
 
-Solusi otomatisasi yang ada saat ini terbagi atas difusi video dan \textit{sprite} berbasis pose~\cite{hsieh2024spritesheet,shi2025onetoall}, dekomposisi layer citra tunggal~\cite{lin2026seethrough}, serta layanan API citra multimodal awan seperti Google Gemini dan Together AI~\cite{google2026pricing,together2026pricing} bertarif \$0,003 hingga \$0,084 per gambar. Namun difusi video memerlukan GPU besar dan rawan memburamkan piksel (\textit{pixel melting}), dekomposisi layer menyisakan lubang oklusi pada pakaian gelap dan tidak menangani perubahan sudut pandang, sedangkan API citra multimodal belum memiliki studi komparatif sistematis mengenai kompromi biaya dan kualitas pada karakter humanoid bersenjata maupun tanpa senjata. Oleh karena itu, penelitian ini menghadirkan studi komparatif terkontrol lintas paradigma dan lintas model citra multimodal di bawah protokol \textit{structured prompting} dan pemotongan lokal deterministik di CPU.
+Pendekatan otomatisasi sebelumnya seperti difusi video berbasis pose~\cite{hsieh2024spritesheet,shi2025onetoall} dan dekomposisi layer citra tunggal~\cite{lin2026seethrough} umumnya menuntut GPU lokal berkapasitas besar, rawan memburamkan piksel (\textit{pixel melting}), atau menyisakan lubang oklusi. Sebagai alternatif yang lebih terjangkau tanpa perangkat keras berat, layanan inferensi awan seperti Together AI menyediakan beragam model generasi citra dengan tarif mulai dari \$0,003 hingga \$0,053 per gambar~\cite{together2026pricing,google2026pricing}, memungkinkan satu kisi \textit{sprite sheet} penuh berisi 8 hingga 16 bingkai dihasilkan dalam satu panggilan API. Meskipun demikian, belum ada studi komparatif sistematis yang mengukur kompromi biaya dan kualitas antarmodel awan di Together AI untuk karakter humanoid bersenjata maupun tanpa senjata. Dengan menghadirkan tolok ukur empiris berbasis awan yang efisien biaya, penelitian ini juga berkontribusi terhadap \textit{Sustainable Development Goals} (SDGs), khususnya SDG 8 (\textit{Decent Work and Economic Growth}) dalam memberdayakan daya saing pelaku ekonomi kreatif indie serta SDG 9 (\textit{Industry, Innovation, and Infrastructure}) melalui akses inovasi AI yang inklusif tanpa keharusan memiliki infrastruktur GPU lokal.
 
 \subsection{Rumusan Masalah}
 \label{subsec_rumusan_masalah}
 \begin{enumerate}
-    \item Bagaimana perbandingan kualitas, kebutuhan komputasi, dan pola kegagalan empat paradigma animasi 2D pada aset \textit{pixel art} humanoid.
-    \item Bagaimana kompromi antara biaya API dan kualitas visual yang mencakup identitas karakter, keutuhan senjata, ketajaman piksel, serta koherensi temporal lintas model citra multimodal.
-    \item Sejauh mana \textit{structured grid prompting} dan pemotongan lokal deterministik di CPU mampu menstabilkan keluaran model berbiaya rendah agar siap pakai di \textit{game engine}.
+    \item Bagaimana perbandingan kualitas visual yang mencakup konsistensi identitas, keutuhan properti senjata, ketajaman piksel, serta koherensi temporal antarmodel generasi citra awan di Together AI pada karakter humanoid 2D.
+    \item Bagaimana hubungan kompromi antara biaya panggilan API dan kualitas hasil animasi dari model kelas hemat hingga model unggulan di Together AI.
+    \item Sejauh mana protokol \textit{structured grid prompting} dan pemotongan lokal deterministik mampu menstabilkan keluaran model awan berbiaya rendah agar layak pakai di \textit{game engine}.
 \end{enumerate}
 
 \subsection{Tujuan dan Manfaat Penelitian}
 \label{subsec_tujuan_manfaat}
-Penelitian ini bertujuan memetakan rasio biaya terhadap kualitas lintas paradigma dan lintas model generasi citra multimodal, serta memvalidasi protokol \textit{prompting} dan pemotongan lokal tanpa GPU pada karakter humanoid 2D. Secara praktis, hasil evaluasi memberi panduan berbasis data bagi pengembang indie dalam memilih model paling hemat tanpa mengorbankan kualitas aset. Secara akademis, studi ini menyediakan kerangka tolok ukur komparatif beserta analisis ablasi artefak sintesis \textit{sprite sheet} yang dapat direproduksi.
+Tujuan dan manfaat penelitian ini dirinci sebagai berikut.
+\begin{enumerate}
+    \item Membandingkan kinerja dan rasio biaya terhadap kualitas dari berbagai model generasi citra berbasis awan di Together AI pada karakter humanoid tanpa properti dan humanoid dengan properti senjata.
+    \item Memvalidasi efektivitas \textit{structured grid prompting} serta pemotongan \textit{sprite sheet} lokal deterministik dalam menekan artefak visual pada model berbiaya rendah.
+    \item Memberikan panduan praktis berbasis data bagi pengembang gim indie untuk memilih model awan paling ekonomis tanpa mengorbankan kualitas aset, sejalan dengan SDG 8 dan SDG 9.
+    \item Menyediakan kerangka evaluasi komparatif yang dapat direproduksi beserta analisis pola kegagalan sintesis \textit{sprite sheet} sebagai rujukan akademik bagi riset selanjutnya.
+\end{enumerate}
 
 \subsection{Batasan Penelitian}
 \label{subsec_batasan_penelitian}
+Ruang lingkup penelitian ini dibatasi pada ketentuan berikut.
 \begin{enumerate}
+    \item Seluruh model generatif yang dibandingkan berasal secara eksklusif dari platform Together AI dan dijalankan melalui layanan awan (\textit{cloud API}), tanpa membandingkan model generatif yang dijalankan secara lokal.
     \item Karakter uji dibatasi pada \textbf{humanoid 2D bergaya pixel art} tanpa properti dan humanoid dengan properti senjata.
-    \item Masukan berupa satu citra referensi statis dan teks aksi, dengan keluaran berupa bingkai RGBA, \textit{sprite sheet}, dan metadata JSON standar \textit{game engine}.
-    \item Pemotongan, penghapusan latar, dan penjangkaran kaki dijalankan lokal di CPU, sedangkan inferensi model generatif menggunakan API awan sesuai tarif publik tanpa melatih bobot model baru.
+    \item Masukan berupa satu citra referensi statis beserta deskripsi teks aksi, dengan keluaran berupa bingkai RGBA, \textit{sprite sheet}, dan metadata JSON standar \textit{game engine}.
+    \item Studi ini berfokus pada evaluasi komparatif biaya, kualitas, dan pola kegagalan lintas model awan sesuai tarif publik yang berlaku, tanpa melatih bobot model difusi baru dari awal.
 \end{enumerate}
 
 \section{Tinjauan Pustaka}
 \label{sec_tinjauan_pustaka}
 
-\subsection{Procedural Rigging dan Dekomposisi Layer Karakter 2D}
-% TODO: Bahas rigging 2D berbasis piksel, batas oklusi, serta metode SeeThrough~\cite{lin2026seethrough}.
-
 \subsection{Difusi Video dan Sprite Sheet Berbasis Panduan Pose}
 % TODO: Bahas Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, dan One to All Animation~\cite{shi2025onetoall}.
 
-\subsection{API Citra Multimodal dan Platform Pixel Art Komersial}
-% TODO: Bahas sintesis kisi satu panggilan via API Google, OpenAI, Together AI, dan fal.ai~\cite{google2026pricing,together2026pricing,openai2026pricing,fal2026pricing} serta alat SaaS~\cite{pixellab,retrodiffusion,ludoai}.
+\subsection{Dekomposisi Layer Citra Tunggal}
+% TODO: Bahas metode SeeThrough~\cite{lin2026seethrough} dan keterbatasannya pada pixel art.
+
+\subsection{Layanan Inferensi Awan dan Model Generasi Citra Multimodal}
+% TODO: Bahas ekosistem model citra di Together AI serta perbandingan biaya dengan API/SaaS komersial~\cite{together2026pricing,google2026pricing,openai2026pricing,fal2026pricing,pixellab,retrodiffusion,ludoai}.
 
 \section{Metodologi Studi Komparatif}
 \label{sec_metodologi}
@@ -92,11 +100,11 @@ Penelitian ini bertujuan memetakan rasio biaya terhadap kualitas lintas paradigm
 \subsection{Taksonomi Karakter dan Ruang Lingkup Pengujian}
 % TODO: Definisikan dua kelompok uji humanoid (tanpa properti dan dengan properti senjata).
 
-\subsection{Paradigma Animasi dan Model Generatif yang Dibandingkan}
-% TODO: Rinci 4 paradigma dan daftar model citra dari kelas hemat hingga unggulan beserta biaya per sheet.
+\subsection{Daftar Model Generasi Citra Awan di Together AI}
+% TODO: Rinci model kelas hemat hingga unggulan di Together AI beserta tarif per sheet dan resolusi.
 
 \subsection{Protokol Structured Prompting dan Pemotongan Lokal Deterministik}
-% TODO: Jelaskan template prompt kisi (4x2, 4x3, 4x4) serta algoritma slicer CPU lokal.
+% TODO: Jelaskan template prompt kisi (4x2, 4x3, 4x4) serta algoritma slicer deterministik.
 
 \subsection{Metrik Evaluasi}
 % TODO: Definisikan metrik kuantitatif dan kualitatif.
@@ -104,18 +112,18 @@ Penelitian ini bertujuan memetakan rasio biaya terhadap kualitas lintas paradigm
 \section{Hasil Eksperimen dan Ablasi}
 \label{sec_eksperimen}
 
-\subsection{Perbandingan Lintas Paradigma Animasi}
-% TODO: Tabel dan perbandingan visual lintas 4 paradigma.
+\subsection{Evaluasi Biaya dan Kualitas Lintas Model Together AI}
+% TODO: Tabel tolok ukur kuantitatif dan analisis Pareto biaya terhadap kualitas (humanoid tanpa senjata dan bersenjata).
 
-\subsection{Evaluasi Biaya dan Kualitas Lintas Model}
-% TODO: Tabel tolok ukur kuantitatif dan analisis Pareto biaya terhadap kualitas lintas model.
+\subsection{Perbandingan Visual Karakter Tanpa Properti dan Bersenjata}
+% TODO: Analisis kualitatif konsistensi identitas, keutuhan senjata, dan ketajaman piksel.
 
 \subsection{Studi Ablasi Prompting dan Pemotongan Lokal}
-% TODO: Ringkasan ablasi utama.
+% TODO: Ringkasan ablasi utama untuk mengatasi artefak keluaran model awan.
 
 \section{Diskusi dan Ancaman Validitas}
 \label{sec_diskusi}
-% TODO: Rekomendasi praktis bagi developer indie serta ancaman validitas.
+% TODO: Rekomendasi praktis bagi pengembang indie, keterkaitan dampak SDGs 8 & 9, serta ancaman validitas.
 
 \section{Kesimpulan}
 \label{sec_kesimpulan}
