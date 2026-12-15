@@ -234,13 +234,81 @@ Selain komparasi utama lintas lima model pada Tabel~\ref{tab_model_together}, di
 \label{sec_eksperimen}
 
 \subsection{Evaluasi Biaya dan Kualitas Lintas Model Together AI}
-% TODO: Tabel tolok ukur kuantitatif dan analisis Pareto biaya terhadap kualitas.
+\label{subsec_eval_lintas_model}
+
+Pengujian awal terkontrol lintas model dilakukan pada karakter humanoid tanpa properti dengan aksi \textit{punch} berformat \textit{grid} 4 kali 2 (8 \textit{frame}) melalui layanan \textit{cloud API} Together AI. Dari lima model yang direncanakan pada Tabel~\ref{tab_model_together}, tiga model kelas ekonomis hingga seimbang telah dievaluasi secara langsung, yaitu FLUX.2 Dev, Seedream 4.0, dan Gemini 2.5 Flash, sedangkan evaluasi penuh untuk Gemini 3.1 Flash dan GPT Image 2 dijadwalkan pada tahap pengujian lanjutan. Hasil pengukuran kuantitatif meliputi $S_{\text{id}}$, $S_{\text{sharp}}$, $S_{\text{temp}}$, jumlah \textit{usable frame} $N_{\text{usable}}$, \textit{latency} API, dan biaya efektif $C_{\text{eff}}$ disajikan pada Tabel~\ref{tab_hasil_model}.
+
+\begin{table}[!t]
+\centering
+\caption{Evaluasi Komparatif Model Cloud Together AI pada Aksi Punch (8 Frame)}
+\label{tab_hasil_model}
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & $S_{\text{id}}$ & $S_{\text{sharp}}$ & $S_{\text{temp}}$ & Usable & Lat. (s) & $C_{\text{eff}}$ \\
+\midrule
+FLUX.2 Dev & 0,873 & 0,367 & 0,898 & 5/8 & 13,05 & \$0,0030 \\
+Seedream 4.0 & 0,585 & 0,278 & 0,930 & 6/8 & 30,29 & \$0,0050 \\
+Gemini 2.5 Flash & 0,918 & 0,249 & 0,972 & 8/8 & 11,29 & \$0,0049 \\
+Gemini 3.1 Flash & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
+GPT Image 2 & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Berdasarkan Tabel~\ref{tab_hasil_model} dan pemetaan Pareto pada Gambar~\ref{fig_pareto_cost_quality}, terlihat dua temuan penting. Pertama, Gemini 2.5 Flash mencapai konsistensi identitas tertinggi ($S_{\text{id}} = 0,918$), stabilitas temporal tertinggi ($S_{\text{temp}} = 0,972$), tingkat kelayakan penuh (8 dari 8 \textit{frame}), serta waktu respons tercepat sebesar 11,29 detik per \textit{sheet}. Kedua, meskipun tarif per \textit{sheet} Seedream 4.0 (\$0,030) lebih murah daripada Gemini 2.5 Flash (\$0,039), rendahnya tingkat \textit{usable frame} (6 dari 8 \textit{frame}) menyebabkan biaya efektif Seedream 4.0 (\$0,0050 per \textit{usable frame}) justru lebih mahal dibandingkan Gemini 2.5 Flash (\$0,0049 per \textit{usable frame}) dengan \textit{latency} 2,7 kali lebih lambat (30,29 detik). Sementara itu, FLUX.2 Dev tetap berada pada batas Pareto sisi biaya terendah (\$0,0030 per \textit{usable frame}), namun mengorbankan kestabilan pose antar \textit{frame}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.96\columnwidth]{figures/fig4_pareto_cost_quality.pdf}
+\caption{Pemetaan Pareto biaya efektif terhadap skor identitas dan perbandingan \textit{latency} \textit{cloud API} lintas model Together AI.}
+\label{fig_pareto_cost_quality}
+\end{figure}
 
 \subsection{Perbandingan Visual Humanoid Tanpa Properti dan Bersenjata}
-% TODO: Analisis kualitatif konsistensi identitas, keutuhan senjata, dan ketajaman piksel.
+\label{subsec_perbandingan_visual}
+
+Perbandingan visual langsung dari tiga model pada aksi \textit{punch} (diwakili \textit{frame} ke 1, ke 3, ke 5, dan ke 8) ditunjukkan pada Gambar~\ref{fig_visual_comparison}. Model FLUX.2 Dev mampu mempertahankan palet warna pakaian dan ketajaman garis tepi piksel ($S_{\text{sharp}} = 0,367$), tetapi memunculkan distorsi anatomi tangan menyerupai sarung tinju besar serta artefak garis angin abu abu di belakang punggung pada \textit{frame} ke 3 dan ke 7. Pada Seedream 4.0, terjadi pergeseran gaya gambar dan palet warna yang menurunkan $S_{\text{id}}$ menjadi 0,585, disertai kepalan tangan yang terpotong batas kanan sel pada \textit{frame} ke 3. Sebaliknya, Gemini 2.5 Flash menjaga konsistensi wajah, kacamata, dan proporsi tubuh di seluruh siklus pukulan hingga kembali mulus ke pose \textit{idle} pada \textit{frame} ke 8.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.96\columnwidth]{figures/fig3_visual_comparison.pdf}
+\caption{Perbandingan visual keluaran \textit{frame} ke 1, ke 3, ke 5, dan ke 8 untuk aksi \textit{punch} dari FLUX.2 Dev, Seedream 4.0, dan Gemini 2.5 Flash.}
+\label{fig_visual_comparison}
+\end{figure}
+
+Untuk mengamati perilaku lintas aksi dan pengaruh kepadatan \textit{grid} pada model terbaik sementara (Gemini 2.5 Flash), pengujian lanjutan dilakukan pada beragam aksi humanoid tanpa properti serta uji properti senjata (\textit{sword slash}) sebagaimana dirangkum pada Tabel~\ref{tab_hasil_aksi}.
+
+\begin{table}[!t]
+\centering
+\caption{Kinerja Gemini 2.5 Flash pada Ragam Aksi dan Kepadatan Grid}
+\label{tab_hasil_aksi}
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Aksi (Frame) & $S_{\text{id}}$ & $S_{\text{temp}}$ & Usable & Lat. (s) & $C_{\text{eff}}$ \\
+\midrule
+\textit{Idle} (8) & 0,969 & 0,986 & 8/8 & 12,60 & \$0,0049 \\
+\textit{Walk} (8) & 0,913 & 0,989 & 8/8 & 11,47 & \$0,0049 \\
+\textit{Jump} (8) & 0,923 & 0,972 & 8/8 & 12,88 & \$0,0049 \\
+\textit{Block} (8) & 0,950 & 0,976 & 8/8 & 10,78 & \$0,0049 \\
+\textit{Sword Slash} (8) & 0,891 & 0,952 & 7/8 & 14,03 & \$0,0056 \\
+\textit{Dash} (12) & 0,919 & 0,969 & 12/12 & 12,04 & \$0,0033 \\
+\textit{Magic Cast} (16) & 0,815 & 0,930 & 14/16 & 15,00 & \$0,0028 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Data pada Tabel~\ref{tab_hasil_aksi} memperlihatkan dua pola utama. Pada aksi tanpa senjata (\textit{idle}, \textit{walk}, \textit{jump}, dan \textit{block}), Gemini 2.5 Flash secara konsisten mencatat $S_{\text{id}}$ di atas 0,913 dan $S_{\text{temp}}$ di atas 0,972 dengan 100\% \textit{usable frame}. Ketika properti senjata ditambahkan pada aksi \textit{sword slash}, konsistensi identitas sedikit turun menjadi 0,891 dan terdapat 1 \textit{frame} terdampak kebocoran busur tebasan biru antara \textit{frame} ke 5 dan ke 6 sehingga biaya efektif naik menjadi \$0,0056 per \textit{usable frame}. Di sisi lain, peningkatan kepadatan \textit{grid} menjadi 12 \textit{frame} (\textit{dash}) dan 16 \textit{frame} (\textit{magic cast}) dalam satu panggilan API berhasil menekan biaya efektif hingga \$0,0028 per \textit{usable frame} dengan waktu respons tetap di bawah 15 detik.
 
 \subsection{Studi Ablasi Prompting dan Local Slicing}
-% TODO: Ringkasan ablasi utama untuk mengatasi artefak keluaran model cloud.
+\label{subsec_ablasi}
+
+Pengamatan empiris selama pengembangan \textit{pipeline} mengonfirmasi peran krusial dua komponen lokal terhadap kualitas keluaran model \textit{cloud}. Pertama, pada tahap \textit{strip grid lines}, pemotongan naif tanpa penyaringan standar deviasi RGB berbasis Persamaan~(\ref{eq_grid_std}) berisiko menghapus sebagian piksel tubuh karakter pada aksi \textit{idle} ketika siluet baris atas dan bawah berdiri sejajar vertikal. Penerapan ambang keseragaman warna $\tau_{\sigma}$ berhasil mempertahankan keutuhan siluet hingga menghasilkan $S_{\text{temp}} = 0,986$ pada aksi \textit{idle}.
+
+Kedua, pada tahap \textit{2D VFX chaining} berbasis Persamaan~(\ref{eq_vfx_dist}), pengikatan komponen efek terdekat secara efektif mempertahankan partikel percikan pukulan pada aksi \textit{punch} (\textit{frame} ke 4 hingga ke 6 Gambar~\ref{fig_visual_comparison}) tanpa bocor ke sel tetangga. Namun, pada aksi bersenjata berayunan lebar seperti \textit{sword slash}, efek busur yang melampaui batas sel tetap memicu kebocoran parsial sehingga menegaskan perlunya pengujian ablasi lanjutan terhadap aturan isolasi margin pada \textit{structured grid prompting} untuk seluruh lima model.
 
 \section{Analisis Hasil Eksperimen dan Pengujian}
 \label{sec_analisis}
