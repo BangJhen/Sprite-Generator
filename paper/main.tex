@@ -119,17 +119,41 @@ Studi Ini (Together AI) & Ya & Ya & Ya & Ya \\
 \subsection{Dasar Teori}
 \label{subsec_dasar_teori}
 
+Alur konseptual yang melandasi protokol sintesis \textit{sprite sheet} awan dan pemotongan lokal deterministik pada penelitian ini dirangkum secara visual pada Gambar~\ref{fig_pipeline_overview}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig1_pipeline_overview.pdf}
+\caption{Alur konseptual sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D melalui inferensi awan satu panggilan API di Together AI dan pascapemrosesan pemotongan deterministik di CPU lokal.}
+\label{fig_pipeline_overview}
+\end{figure*}
+
 \subsubsection{Sprite Sheet dan Pixel Art 2D}
 \textit{Pixel art} merupakan bentuk seni grafis digital yang disusun pada kisi piksel beresolusi rendah dengan garis tepi tegas dan palet warna terkendali. Dalam pengembangan gim 2D, rangkaian bingkai animasi suatu aksi dikemas ke dalam satu berkas citra terpadu bernama \textit{sprite sheet} beserta berkas metadata JSON yang memuat koordinat tiap bingkai, durasi putar, serta titik jangkar kaki (\textit{pivot}) agar karakter tetap menapak stabil di layar permainan.
 
 \subsubsection{Model Generasi Citra Multimodal Berbasis Awan}
-Model generasi citra multimodal modern mampu menerima citra referensi dan instruksi teks secara bersamaan untuk menghasilkan variasi visual baru yang mempertahankan identitas objek masukan. Melalui platform inferensi awan seperti Together AI, pengembang dapat mengakses beragam keluarga model mulai dari kelas hemat hingga kelas unggulan melalui satu antarmuka API seragam tanpa memerlukan perangkat keras GPU lokal~\cite{together2026pricing}. Skema pembayaran per permintaan menjadikan pendekatan sintesis satu panggilan untuk seluruh kisi animasi jauh lebih hemat dibandingkan pemanggilan terpisah per bingkai.
+Model generasi citra multimodal modern mampu menerima citra referensi dan instruksi teks secara bersamaan untuk menghasilkan variasi visual baru yang mempertahankan identitas objek masukan. Melalui platform inferensi awan Together AI, pengembang dapat mengakses beragam keluarga model mulai dari kelas hemat hingga kelas unggulan melalui satu antarmuka API seragam tanpa memerlukan perangkat keras GPU lokal~\cite{together2026pricing}. Dengan skema sintesis satu panggilan untuk seluruh kisi berisi $R$ baris dan $K$ kolom, biaya efektif per bingkai animasi $C_{\text{bingkai}}$ dirumuskan melalui Persamaan~(\ref{eq_cost_per_frame}),
+\begin{equation}
+\label{eq_cost_per_frame}
+C_{\text{bingkai}} = \frac{C_{\text{sheet}}}{R \times K}
+\end{equation}
+dengan $C_{\text{sheet}}$ menyatakan tarif satu panggilan API untuk satu lembar kisi utuh. Formula ini menunjukkan bahwa peningkatan kepadatan kisi dari 8 bingkai menuju 12 atau 16 bingkai dalam satu panggilan langsung menurunkan biaya per bingkai secara proporsional.
 
 \subsubsection{Structured Grid Prompting}
 \textit{Structured grid prompting} adalah teknik penyusunan instruksi teks terstruktur yang memetakan urutan pose animasi ke dalam tata letak kisi tetap seperti 4 kali 2, 4 kali 3, atau 4 kali 4 pada latar putih polos. Protokol ini menyertakan aturan isolasi margin antarbingkai, penjagaan proporsi properti senjata, serta aturan pengembalian pose awal dan akhir ke posisi diam agar transisi animasi berlangsung mulus tanpa patah.
 
 \subsubsection{Pemotongan Lokal Deterministik}
-Keluaran mentah model awan berupa satu lembar kisi utuh harus diolah menjadi aset siap pakai melalui algoritma pemotongan deterministik di CPU lokal. Tahapan utamanya meliputi deteksi warna latar berbasis median tepi dalam, pembersihan garis kisi seragam, deteksi celah adaptif, ekstraksi latar transparan RGBA, pengikatan komponen efek terdekat secara dua dimensi agar tidak bocor antarbingkai, serta normalisasi kanvas dengan penjangkaran pusat bawah.
+Keluaran mentah model awan berupa satu lembar kisi utuh diolah menjadi aset siap pakai melalui algoritma pemotongan deterministik di CPU lokal sebagaimana tampak pada tahap ketiga Gambar~\ref{fig_pipeline_overview}. Untuk menghapus garis kisi buatan AI tanpa memotong siluet karakter warna warni yang berdiri sejajar antarbaris, setiap kolom atau baris kandidat $\Omega_x$ hanya dihapus apabila rata rata simpangan baku warna RGB memenuhi Persamaan~(\ref{eq_grid_std}),
+\begin{equation}
+\label{eq_grid_std}
+\sigma_{\text{RGB}}(x) = \frac{1}{3} \sum_{c \in \{R,G,B\}} \operatorname{std}\!\left(I_c(\Omega_x)\right) < \tau_{\sigma}
+\end{equation}
+dengan $I_c(\Omega_x)$ menyatakan intensitas kanal warna $c$ pada piksel nonlatar di garis kandidat tersebut dan $\tau_{\sigma}$ merupakan ambang keseragaman warna garis kisi solid. Selanjutnya, guna mencegah partikel efek senjata atau debu bocor ke bingkai tetangga, setiap komponen efek kecil $A$ diikat secara iteratif ke klaster tubuh karakter terdekat $B$ berdasarkan jarak kotak pembatas dua dimensi pada Persamaan~(\ref{eq_vfx_dist}),
+\begin{equation}
+\label{eq_vfx_dist}
+d_{2\text{D}}(A, B) = \sqrt{\Delta x^2 + \Delta y^2}
+\end{equation}
+dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \max(0, y_{A0} - y_{B1}, y_{B0} - y_{A1})$ menyatakan selisih horizontal dan vertikal antar batas piksel komponen. Setelah seluruh bingkai terpisah utuh, setiap bingkai dinormalisasi ukurannya dengan penjangkaran pusat bawah sehingga siap diimpor langsung ke \textit{game engine}.
 
 \section{Metodologi Studi Komparatif}
 \label{sec_metodologi}
