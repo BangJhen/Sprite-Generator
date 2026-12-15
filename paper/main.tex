@@ -1,6 +1,8 @@
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
 
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
@@ -11,102 +13,108 @@
 \usepackage[hidelinks]{hyperref}
 \def\UrlBreaks{\do\/\do-}
 
+\renewcommand{\abstractname}{Abstrak}
+\renewcommand{\IEEEkeywordsname}{Kata Kunci}
+\renewcommand{\refname}{Daftar Pustaka}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
 \begin{document}
 
-\title{Cost--Quality Trade-Offs in 2D Humanoid Pixel-Art Sprite Sheet Generation: A Comparative Study of Animation Paradigms and Multimodal Image Models}
+\title{Studi Komparatif Generasi Sprite Sheet Pixel Art Humanoid 2D: Evaluasi Biaya dan Kualitas}
 
 \author{
-\IEEEauthorblockN{1\textsuperscript{st} Author Name}
-\IEEEauthorblockA{\textit{Department / Affiliation} \\
-\textit{University / Institution}\\
-City, Country \\
+\IEEEauthorblockN{1\textsuperscript{st} Nama Penulis}
+\IEEEauthorblockA{\textit{Departemen / Afiliasi} \\
+\textit{Universitas / Institusi}\\
+Kota, Negara \\
 email@example.com}
 }
 
 \maketitle
 
 \begin{abstract}
-Generating temporally consistent, pixel-crisp 2D sprite sheets from a single humanoid character reference remains a major production bottleneck for independent game developers working under tight budgets and CPU-only hardware. This comparative study systematically evaluates candidate animation paradigms---procedural 2D rigging, pose-guided video diffusion, single-image layer decomposition, and one-call multimodal sprite-sheet synthesis---and benchmarks representative low-cost to flagship image generation models under a unified structured prompting and deterministic local slicing protocol. To ensure controlled and reproducible comparisons, we scope our evaluation to two core 2D game archetypes: \textbf{humanoid characters without props} (unarmed actions) and \textbf{humanoid characters with props (weapons)} (armed actions). Our study investigates whether low-cost multimodal image models paired with structured grid prompting can achieve an optimal cost--quality trade-off without sacrificing character identity, weapon coherence, or pixel-art sharpness.
+Pembuatan \textit{sprite sheet} \textit{pixel art} 2D yang konsisten secara temporal dan tajam dari satu gambar referensi karakter humanoid masih menjadi hambatan utama bagi pengembang gim independen dengan anggaran terbatas dan perangkat tanpa GPU. Penelitian ini menyajikan studi komparatif sistematis terhadap empat paradigma animasi karakter 2D---yakni \textit{procedural 2D rigging}, \textit{pose-guided video diffusion}, dekomposisi layer citra tunggal, serta sintesis \textit{sprite sheet} multimodal satu panggilan API---sekaligus mengevaluasi berbagai model generasi citra dari kelas hemat hingga unggulan di bawah protokol \textit{structured prompting} dan pemotongan lokal deterministik yang seragam. Untuk menjaga keterukuran evaluasi, ruang lingkup karakter dibatasi pada dua kategori utama gim 2D: \textbf{karakter humanoid tanpa properti} (aksi tanpa senjata) dan \textbf{karakter humanoid dengan properti senjata}. Studi ini menguji apakah model citra multimodal berbiaya rendah mampu mencapai titik optimal antara biaya API dan kualitas visual tanpa mengorbankan identitas karakter, keutuhan senjata, maupun ketajaman piksel.
 \end{abstract}
 
 \begin{IEEEkeywords}
-2D sprite sheet generation, pixel art animation, comparative study, multimodal image generation, humanoid character animation, cost--quality trade-off
+generasi sprite sheet 2D, animasi pixel art, studi komparatif, model citra multimodal, karakter humanoid, efisiensi biaya
 \end{IEEEkeywords}
 
-\section{Introduction}
-\label{sec:introduction}
+\section{Pendahuluan}
+\label{sec:pendahuluan}
 
-% [Paragraph 1: Problem — Task definition & manual frame-by-frame bottleneck for 2D pixel-art humanoid sprites]
-Creating game-ready 2D pixel-art sprite sheets from a single static character reference requires synthesizing sequential action frames that preserve exact pixel-grid alignment, character identity, and temporal coherence. Unlike 3D character pipelines or vector-based skeletal animation, traditional 2D pixel art cannot rely on smooth mesh deformation without introducing blurred edges or broken outlines; every animation state---such as idle, walk, jump, punch, or weapon slash---must be authored frame by frame. For humanoid characters equipped with props or weapons (e.g., swords, rifles, bows, or magic staves), the production burden intensifies further because artists must maintain consistent weapon geometry, hand-to-prop attachment, and dynamic motion arcs across every frame. Any late-stage change to a character's outfit, silhouette, or weapon forces manual redrawing across the entire sprite set, making character animation one of the most labor-intensive bottlenecks in 2D game development.
+% [Paragraf 1: Permasalahan — Definisi tugas & bottleneck animasi frame-by-frame pada pixel art humanoid]
+Pembuatan \textit{sprite sheet} \textit{pixel art} 2D siap pakai dari satu gambar referensi karakter statis menuntut sintesis rangkaian frame gerakan yang mampu menjaga keselarasan grid piksel, identitas karakter, dan koherensi temporal. Berbeda dengan alur kerja karakter 3D maupun animasi vektor berbasis kerangka (\textit{skeletal}), \textit{pixel art} 2D tradisional tidak dapat mengandalkan deformasi \textit{mesh} halus karena akan menimbulkan tepi buram dan merusak garis luar piksel; setiap status animasi---seperti diam (\textit{idle}), berjalan, berlari, melompat, meninju, atau menebas---harus digambar secara manual frame demi frame. Pada karakter humanoid yang membawa properti atau senjata (misalnya pedang, senapan, busur, atau tongkat sihir), kompleksitas produksi meningkat lebih jauh karena seniman wajib mempertahankan bentuk senjata, posisi genggaman tangan, serta efek lintasan gerak (\textit{motion arc}) secara konsisten di seluruh frame. Setiap revisi desain kostum, siluet, atau senjata di tengah tahap pengembangan memaksa penggambaran ulang dari awal, menjadikan animasi karakter salah satu titik kemacetan paling memakan waktu dan biaya dalam produksi gim 2D.
 
-% [Paragraph 2: Urgency — Indie market dominance vs. skepticism & lack of production-ready AI sprite workflows]
-This bottleneck is increasingly urgent given the structure of the modern independent game market. According to Sensor Tower and VG Insights, indie titles accounted for approximately 98.9\% of Steam releases, 58\% of unit sales, and \$4 billion (roughly 48\% of total full-game revenue) during the first nine months of 2024, up from \$2.7 billion across all of 2023~\cite{sensortower2024indie}. Despite this high release volume, small and solo teams operate under severe financial and hardware constraints, often developing on consumer laptops without dedicated GPUs. Meanwhile, the 2025--2026 GDC State of the Game Industry surveys reveal a striking adoption paradox: although 40\% of game industry workers report using generative AI tools (up from 36\% in 2025), usage remains concentrated in text, coding, and administrative tasks, while 55\% of developers still view generative AI negatively~\cite{gamesindustry2026gdc,gamedev2025sogi,gamedev2025genai}. For 2D visual assets specifically, developers remain reluctant to adopt AI workflows because existing tools rarely guarantee consistent character identity, crisp pixel boundaries, or predictable per-asset cost.
+% [Paragraf 2: Urgensi — Dominasi pasar indie vs. skeptisisme & minimnya workflow AI sprite yang teruji]
+Permasalahan ini semakin mendesak jika melihat struktur pasar gim independen saat ini. Laporan Sensor Tower dan VG Insights mencatat bahwa judul gim indie menyumbang sekitar 98,9\% dari total rilis gim di Steam, 58\% dari total kopi terjual, serta pendapatan sebesar \$4 miliar (sekitar 48\% dari total pendapatan gim penuh Steam) dalam sembilan bulan pertama tahun 2024, melonjak dari \$2,7 miliar sepanjang tahun 2023~\cite{sensortower2024indie}. Meskipun volume rilis sangat tinggi, mayoritas studio kecil dan pengembang solo beroperasi dengan keterbatasan dana serta perangkat komputasi rumahan tanpa GPU khusus. Di sisi lain, survei \textit{GDC State of the Game Industry} 2025--2026 memperlihatkan paradoks adopsi teknologi: walaupun 40\% pelaku industri gim telah memanfaatkan alat AI generatif (naik dari 36\% pada 2025), penggunaannya masih didominasi tugas teks, pemrograman, dan administrasi, sementara 55\% pengembang tetap memandang negatif dampak AI generatif~\cite{gamesindustry2026gdc,gamedev2025sogi,gamedev2025genai}. Khusus untuk aset visual animasi 2D, pengembang masih enggan mengadopsi alur kerja AI karena belum adanya jaminan empiris atas konsistensi identitas karakter, ketajaman batas piksel, dan efisiensi biaya per aset.
 
-% [Paragraph 3: Existing Solutions — Academic paradigms & commercial API/SaaS landscape]
-Existing efforts to automate 2D character animation fall into three main categories. First, pose-guided video and sprite diffusion frameworks---such as Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, and One-to-All Animation~\cite{shi2025onetoall}---condition video diffusion models on a reference image and a target pose skeleton sequence. Second, single-image layer decomposition methods such as See-through~\cite{lin2026seethrough} segment an illustration into inpainted RGBA body-part layers to support 2D skeletal rigging. Third, commercial game-asset platforms---including PixelLab~\cite{pixellab}, Retro Diffusion~\cite{retrodiffusion}, and Ludo.ai~\cite{ludoai}---and general-purpose multimodal image generation APIs from Google, OpenAI, Together AI, and fal.ai~\cite{google2026pricing,openai2026pricing,together2026pricing,fal2026pricing} offer cloud-based synthesis at per-image prices ranging from roughly \$0.003 to \$0.084+, enabling an entire multi-frame sprite grid (8--16 frames) to be requested in a single API call.
+% [Paragraf 3: Solusi Eksis — Paradigma akademik & layanan API/SaaS komersial]
+Berbagai pendekatan telah diusulkan untuk mengotomatisasi animasi karakter 2D. Pertama, kerangka kerja difusi video dan \textit{sprite} berbasis panduan pose---\textit{Animate Anyone}~\cite{hu2024animateanyone,hu2025animateanyone2}, \textit{Sprite Sheet Diffusion}~\cite{hsieh2024spritesheet}, dan \textit{One-to-All Animation}~\cite{shi2025onetoall}---mengondisikan model difusi pada gambar referensi karakter serta urutan kerangka pose target. Kedua, metode dekomposisi layer citra tunggal seperti \textit{See-through}~\cite{lin2026seethrough} memecah satu ilustrasi menjadi lapisan RGBA bagian tubuh yang telah di-\textit{inpaint} guna mendukung \textit{rigging} 2D. Ketiga, platform komersial khusus aset gim---termasuk PixelLab~\cite{pixellab}, Retro Diffusion~\cite{retrodiffusion}, dan Ludo.ai~\cite{ludoai}---serta layanan API generasi citra multimodal umum dari Google, OpenAI, Together AI, dan fal.ai~\cite{google2026pricing,openai2026pricing,together2026pricing,fal2026pricing} menyediakan sintesis berbasis awan dengan tarif sekitar \$0,003 hingga \$0,084+ per gambar, yang memungkinkan satu kisi \textit{sprite sheet} penuh (8--16 frame) dihasilkan hanya dalam satu panggilan API.
 
-% [Paragraph 4: Limitations of Existing Solutions & Research Gap]
-However, current approaches exhibit critical technical and empirical limitations when applied to 2D pixel-art humanoid sprites. Pose-guided video diffusion models require high-VRAM GPUs for inference and frequently suffer from diffusion blur (``pixel melting''), facial drift, and distorted weapon proportions on low-resolution pixel art. Single-image layer decomposition struggles with dark clothing, occlusion holes behind moving limbs, and out-of-plane foreshortening during side-view locomotion or melee swings. Commercial pixel-art SaaS tools alleviate some manual effort but impose recurring subscription fees (\$12--\$50/month) or opaque credit pricing without transparent cross-model benchmarks. Most importantly, although one-call multimodal image APIs dramatically lower entry cost, no systematic comparative study has evaluated how different animation paradigms and generative image models trade off API cost against visual identity, weapon consistency, pixel crispness, and game-engine readiness under a controlled prompting and slicing protocol.
+% [Paragraf 4: Kelemahan Solusi Saat Ini & Celah Penelitian]
+Meskipun menjanjikan, solusi-solusi tersebut masih memiliki keterbatasan teknis dan empiris yang nyata saat diterapkan pada \textit{pixel art} humanoid 2D. Model difusi video berbasis pose membutuhkan GPU ber-VRAM besar untuk inferensi serta kerap menghasilkan keburaman difusi (\textit{pixel melting}), pergeseran detail wajah, dan distorsi proporsi senjata pada resolusi piksel rendah. Dekomposisi layer citra tunggal rentan gagal pada pakaian gelap, menyisakan lubang oklusi di balik anggota tubuh yang bergerak, serta tidak mampu menyintesis perubahan sudut pandang (\textit{foreshortening}) saat karakter berlari menyamping atau mengayunkan senjata. Platform SaaS khusus \textit{pixel art} memang mengurangi beban manual, tetapi membebankan biaya langganan bulanan (\$12--\$50/bulan) atau skema kredit tertutup tanpa tolok ukur lintas model yang transparan. Lebih penting lagi, meski API citra multimodal satu panggilan secara drastis menekan biaya masuk, belum tersedia studi komparatif sistematis yang mengevaluasi kompromi nyata (\textit{trade-off}) antara biaya API, konsistensi identitas, keutuhan properti senjata, ketajaman piksel, dan kesiapan pakai di \textit{game engine} di bawah protokol \textit{prompting} dan pemotongan lokal yang terkendali.
 
-% [Paragraph 5: Proposed Comparative Study & Contributions]
-To address this gap, we present a systematic comparative study of 2D humanoid pixel-art sprite sheet generation. Rather than proposing a new heavy generative architecture, we establish a controlled evaluation protocol spanning two distinct humanoid archetypes---(i) \emph{humanoid characters without props} (unarmed locomotion and combat) and (ii) \emph{humanoid characters with props/weapons} (armed melee and ranged actions)---and evaluate both cross-paradigm baselines and multiple commercial and open-weight multimodal image models priced from budget to flagship tiers. Our investigation specifically tests whether low-to-mid-cost multimodal image models, when paired with structured grid prompting and deterministic CPU post-processing, can achieve an optimal cost--quality Pareto trade-off without degrading sprite usability. The main contributions of this study are summarized as follows:
+% [Paragraf 5: Solusi yang Ditawarkan — Studi Komparatif & Kontribusi]
+Untuk menjawab celah penelitian tersebut, makalah ini menyajikan studi komparatif terstruktur mengenai generasi \textit{sprite sheet} \textit{pixel art} humanoid 2D. Alih-alih merancang arsitektur generatif baru yang berat secara komputasi, kami membangun protokol evaluasi terkontrol pada dua kelompok karakter humanoid utama---yakni (i) \textit{humanoid tanpa properti} (lokomosi dan pertarungan tangan kosong) dan (ii) \textit{humanoid dengan properti senjata} (serangan jarak dekat dan jarak jauh)---untuk membandingkan berbagai paradigma animasi serta model citra multimodal dari kelas biaya rendah hingga unggulan. Penelitian ini secara khusus menguji apakah model citra multimodal berbiaya hemat yang dipadukan dengan \textit{structured grid prompting} dan pascapemrosesan deterministik di CPU lokal mampu menghasilkan titik kompromi biaya--kualitas yang optimal tanpa mengorbankan kelayakan pakai aset. Kontribusi utama studi ini meliputi:
 \begin{itemize}
-    \item \textbf{Cross-Paradigm Comparative Evaluation:} We systematically compare four distinct 2D character animation paradigms---procedural 2D pixel rigging, pose-guided video diffusion, single-image PSD layer decomposition, and one-call multimodal sprite-sheet synthesis---documenting their hardware requirements, failure modes, and suitability for crisp 2D pixel art.
-    \item \textbf{Cost--Quality Benchmark Across Multimodal Image Models:} We evaluate representative low-cost and flagship image generation APIs on standardized unarmed and weapon-equipped humanoid benchmarks, quantifying the trade-off between per-sheet API cost, identity preservation, prop/weapon consistency, and temporal coherence.
-    \item \textbf{Actionable Protocol and Failure-Mode Analysis:} We analyze recurring generation and slicing artifacts---including cross-cell effect bleed, grid-border contamination, and frame-count mismatch---and demonstrate how structured prompting combined with lightweight CPU post-processing stabilizes low-cost models into game-engine-ready sprite sheets.
+    \item \textbf{Evaluasi Komparatif Lintas Paradigma:} Membandingkan secara sistematis empat paradigma animasi karakter 2D---\textit{procedural 2D pixel rigging}, \textit{pose-guided video diffusion}, dekomposisi layer PSD citra tunggal, dan sintesis \textit{sprite sheet} multimodal satu panggilan---beserta kebutuhan perangkat keras, pola kegagalan, dan kesesuaiannya untuk \textit{pixel art} 2D.
+    \item \textbf{Tolok Ukur Biaya--Kualitas Lintas Model Citra Multimodal:} Mengevaluasi model API generasi citra kelas hemat hingga unggulan pada skenario karakter humanoid tanpa senjata dan bersenjata, guna memetakan hubungan antara biaya per \textit{sheet}, konsistensi identitas, keutuhan properti, dan koherensi temporal.
+    \item \textbf{Analisis Kegagalan dan Protokol Pascapemrosesan:} Mengidentifikasi artefak berulang pada generasi maupun pemotongan \textit{sprite sheet}---seperti kebocoran efek antar-sel, kontaminasi garis batas kisi, dan ketidaksesuaian jumlah frame---serta menunjukkan bagaimana \textit{structured prompting} dan pemotongan lokal ringan di CPU menstabilkan keluaran model berbiaya rendah menjadi aset siap pakai untuk \textit{game engine}.
 \end{itemize}
 
-\section{Related Work}
-\label{sec:related_work}
+\section{Tinjauan Pustaka}
+\label{sec:tinjauan_pustaka}
 
-\subsection{Procedural Rigging and Layer Decomposition for 2D Characters}
-% TODO: Discuss traditional 2D skeletal rigging, pixel-grid snapping, occlusion limits, and See-through~\cite{lin2026seethrough}.
+\subsection{Procedural Rigging dan Dekomposisi Layer Karakter 2D}
+% TODO: Bahas rigging 2D berbasis piksel, batas oklusi, serta metode See-through~\cite{lin2026seethrough}.
 
-\subsection{Pose-Guided Video and Sprite Sheet Diffusion}
-% TODO: Discuss Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, and One-to-All Animation~\cite{shi2025onetoall}.
+\subsection{Difusi Video dan Sprite Sheet Berbasis Panduan Pose}
+% TODO: Bahas Animate Anyone~\cite{hu2024animateanyone,hu2025animateanyone2}, Sprite Sheet Diffusion~\cite{hsieh2024spritesheet}, dan One-to-All Animation~\cite{shi2025onetoall}.
 
-\subsection{Multimodal Image APIs and Commercial Pixel-Art Tools}
-% TODO: Discuss one-call multimodal grid synthesis via Google/OpenAI/Together/fal APIs~\cite{google2026pricing,together2026pricing,openai2026pricing,fal2026pricing} and SaaS tools~\cite{pixellab,retrodiffusion,ludoai}.
+\subsection{API Citra Multimodal dan Platform Pixel Art Komersial}
+% TODO: Bahas sintesis kisi satu panggilan via API Google/OpenAI/Together/fal~\cite{google2026pricing,together2026pricing,openai2026pricing,fal2026pricing} serta alat SaaS~\cite{pixellab,retrodiffusion,ludoai}.
 
-\section{Comparative Study Methodology}
-\label{sec:methodology}
+\section{Metodologi Studi Komparatif}
+\label{sec:metodologi}
 
-\subsection{Character Taxonomy and Scoped Test Set}
-% TODO: Formalize the two scoped humanoid groups:
-% (1) Humanoid without props (idle, walk, run, jump, punch, kick, block, hurt)
-% (2) Humanoid with props/weapons (sword slash, rifle shoot, bow shot, magic cast)
+\subsection{Taksonomi Karakter dan Ruang Lingkup Pengujian}
+% TODO: Definisikan dua kelompok uji humanoid:
+% (1) Humanoid tanpa properti (idle, walk, run, jump, punch, kick, block, hurt)
+% (2) Humanoid dengan properti senjata (sword slash, rifle shoot, bow shot, magic cast)
 
-\subsection{Evaluated Paradigms and Generative Models}
-% TODO: Detail the 4 paradigms and the compared image models (budget -> mid-tier -> flagship) with exact per-sheet pricing.
+\subsection{Paradigma Animasi dan Model Generatif yang Dibandingkan}
+% TODO: Rinci 4 paradigma dan daftar model citra dari kelas hemat hingga unggulan beserta biaya per sheet.
 
-\subsection{Unified Structured Prompting and Deterministic Local Slicing}
-% TODO: Detail the controlled grid prompt template (4x2 / 4x3 / 4x4, loop-and-return rule, cell margin isolation) and local CPU slicing pipeline (inset-median BG, uniform-color grid stripping, 2D nearest-component VFX chaining, foot-center anchoring).
+\subsection{Protokol Structured Prompting dan Pemotongan Lokal Deterministik}
+% TODO: Jelaskan template prompt kisi (4x2 / 4x3 / 4x4, aturan loop-and-return, isolasi margin sel) serta algoritma slicer CPU lokal.
 
-\subsection{Evaluation Metrics}
-% TODO: Define quantitative and qualitative metrics (identity similarity, prop/weapon preservation, pixel crispness, temporal smoothness, slicing success rate, and cost per usable frame).
+\subsection{Metrik Evaluasi}
+% TODO: Definisikan metrik kuantitatif & kualitatif (konsistensi identitas, keutuhan senjata, ketajaman piksel, kelancaran temporal, keberhasilan slicing, serta biaya per frame layak pakai).
 
-\section{Experimental Results and Ablation}
-\label{sec:experiments}
+\section{Hasil Eksperimen dan Ablasi}
+\label{sec:eksperimen}
 
-\subsection{Cross-Paradigm Qualitative and Practical Comparison}
-% TODO: Table and visual comparison across Procedural Rigging, Video Diffusion (One-to-All), PSD Decomposition (See-through), and Multimodal Grid.
+\subsection{Perbandingan Lintas Paradigma Animasi}
+% TODO: Tabel dan perbandingan visual antara Procedural Rigging, Video Diffusion (One-to-All), Dekomposisi PSD (See-through), dan Multimodal Grid.
 
-\subsection{Cross-Model Cost--Quality Benchmark (Unarmed vs.\ Armed Humanoids)}
-% TODO: Quantitative benchmark table and Pareto cost-vs-quality analysis across models.
+\subsection{Evaluasi Biaya--Kualitas Lintas Model (Humanoid Tanpa Senjata vs.\ Bersenjata)}
+% TODO: Tabel tolok ukur kuantitatif dan analisis Pareto biaya vs. kualitas lintas model.
 
-\subsection{Ablation of Prompting and Slicing Refinements}
-% TODO: Summarize key ablations from our experiment log (border stripping, 2D VFX chaining, dynamic 12F/16F scaling, loop-return).
+\subsection{Studi Ablasi Prompting dan Pemotongan Lokal}
+% TODO: Ringkasan ablasi utama (penghapusan garis grid, 2D VFX chaining, skalasi dinamis 12F/16F, loop-return).
 
-\section{Discussion and Threats to Validity}
-\label{sec:discussion}
-% TODO: Practical recommendations for indie developers, trade-offs between cost and controllability, and scope boundaries (non-humanoid/companions left for future work).
+\section{Diskusi dan Ancaman Validitas}
+\label{sec:diskusi}
+% TODO: Rekomendasi praktis bagi developer indie, trade-off biaya vs. kontrol, serta batasan ruang lingkup.
 
-\section{Conclusion}
-\label{sec:conclusion}
-% TODO: Concise synthesis of comparative findings and future directions.
+\section{Kesimpulan}
+\label{sec:kesimpulan}
+% TODO: Sintesis temuan komparatif utama dan arah penelitian lanjutan.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
