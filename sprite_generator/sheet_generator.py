@@ -188,6 +188,8 @@ def _resolve_together_dimensions(model: str, cols: int = 4, rows: int = 2) -> tu
     m_low = model.lower()
     if "flash-image" in m_low or "gemini" in m_low:
         return (1264, 848)
+    if "gpt-image" in m_low:
+        return (1536, 1024)
     if "wan" in m_low:
         return (1792, 896)
     if rows >= 4:
