@@ -9,6 +9,8 @@
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}
+\usepackage{float}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
 \usepackage[hyphens]{url}
 \usepackage[hidelinks]{hyperref}
 \def\UrlBreaks{\do\/\do-}
@@ -92,7 +94,7 @@ Berikut adalah batasan yang ditetapkan dalam penelitian ini.
 
 Pada jalur difusi video berbasis panduan pose, Hu dkk.\ memperkenalkan \textit{Animate Anyone} yang memadukan \textit{ReferenceNet}, \textit{Pose Guider}, dan modul gerak temporal untuk menjaga konsistensi karakter antar \textit{frame}~\cite{hu2024animateanyone}. Pengembangan lanjutannya melalui \textit{Animate Anyone 2} memperluas kemampuan interaksi karakter terhadap lingkungan sekitar dengan fidelitas gerak lebih tinggi~\cite{hu2025animateanyone2}. Untuk domain gim secara khusus, Hsieh dkk.\ merumuskan \textit{Sprite Sheet Diffusion} yang mengadaptasi arsitektur panduan pose pada \textit{dataset} karakter gim terkurasi~\cite{hsieh2024spritesheet}. Sementara itu, Shi dkk.\ mengusulkan \textit{One to All Animation} guna mengatasi ketidaksejajaran tata letak antara citra referensi dan pose target~\cite{shi2025onetoall}. Pada jalur berbeda, Lin dkk.\ mengembangkan \textit{SeeThrough} yang memecah satu citra karakter menjadi \textit{layer} tubuh RGBA untuk kebutuhan \textit{rigging} 2D~\cite{lin2026seethrough}. Meskipun menjanjikan pada ilustrasi umum, kelompok metode tersebut menuntut memori GPU lokal besar, waktu \textit{inference} panjang, serta rentan memunculkan \textit{pixel melting} dan lubang \textit{occlusion} pada karakter \textit{pixel art} humanoid bersenjata. Ringkasan posisi penelitian ini terhadap studi terdahulu disajikan pada Tabel~\ref{tab_posisi_penelitian}.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Perbandingan Posisi Penelitian terhadap Studi Terdahulu}
 \label{tab_posisi_penelitian}
@@ -133,9 +135,9 @@ dengan $C_{\text{sheet}}$ menyatakan tarif satu panggilan API untuk satu \textit
 
 Keluaran mentah dari model \textit{cloud} berupa satu lembar \textit{grid} utuh perlu diolah menjadi aset siap impor melalui algoritma \textit{deterministic local slicing} di CPU lokal. Alur interaksi antara pengguna, layanan \textit{cloud} Together AI, dan pemrosesan CPU lokal tersebut dirangkum dalam diagram aktivitas UML pada Gambar~\ref{fig_pipeline_overview}.
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.82\columnwidth]{figures/fig1_pipeline_overview.pdf}
+\includegraphics[width=0.78\columnwidth]{figures/fig1_pipeline_overview.pdf}
 \caption{Diagram aktivitas UML alur sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D melalui Together AI \textit{cloud} dan \textit{deterministic local slicing}.}
 \label{fig_pipeline_overview}
 \end{figure}
@@ -160,7 +162,7 @@ dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \m
 
 Karakter uji pada studi komparatif ini terdiri atas dua karakter humanoid 2D bergaya \textit{pixel art} dengan sudut pandang samping (\textit{side view}) yang seragam dari sisi proporsi dan ketebalan garis tepi sebagaimana ditampilkan pada Gambar~\ref{fig_ref_characters}. Karakter pertama adalah humanoid tanpa properti (\textit{unarmed}), yakni karakter berkemeja biru tanpa senjata genggam untuk menguji konsistensi anatomi murni. Karakter kedua adalah humanoid dengan properti senjata (\textit{armed}), yakni pendekar bersyal hijau yang menggenggam pedang di tangan untuk menguji kemampuan model menjaga bentuk bilah, genggaman tangan, serta gerak sekunder syal selama animasi berlangsung.
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.82\columnwidth]{figures/fig_ref_characters.pdf}
 \caption{Dua citra referensi karakter uji humanoid 2D \textit{pixel art} yang digunakan sebagai masukan pada seluruh model \textit{cloud} Together AI.}
@@ -169,7 +171,7 @@ Karakter uji pada studi komparatif ini terdiri atas dua karakter humanoid 2D ber
 
 Setiap karakter diuji pada tiga skenario aksi dasar yang wajib ada pada gim 2D dengan konfigurasi \textit{grid} standar 4 kali 2 (8 \textit{frame}) dalam satu panggilan API, yakni \textit{walk}, \textit{jump}, dan \textit{attack}. Aksi \textit{attack} disesuaikan dengan konteks masing masing karakter, yaitu \textit{punch} untuk karakter tanpa senjata dan \textit{sword slash} untuk karakter bersenjata. Rincian komposisi \textit{dataset} uji disajikan pada Tabel~\ref{tab_dataset_uji}, sedangkan struktur \textit{structured grid prompting} terkunci yang dikirimkan secara identik kepada seluruh enam provider pada eksperimen \textit{unarmed} dirangkum pada Tabel~\ref{tab_prompt_unarmed}.
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Komposisi Dataset Karakter Uji dan Skenario Aksi}
 \label{tab_dataset_uji}
@@ -185,7 +187,7 @@ Dengan Senjata & 1 & \textit{walk, jump, sword slash} & 4$\times$2 & 3 per model
 \end{tabular}
 \end{table}
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Struktur Structured Grid Prompting Terkunci (Unarmed dan Armed)}
 \label{tab_prompt_unarmed}
@@ -230,7 +232,7 @@ dengan $N_{\text{usable}}$ menyatakan jumlah \textit{frame} dalam satu \textit{s
 
 Eksperimen dilaksanakan mengikuti arsitektur sistem dan alur eksperimen pada Gambar~\ref{fig_experiment_flow}. Pada tahap preparasi masukan, sistem menerima dua masukan paralel berupa citra referensi karakter 2D \textit{pixel art} (kategori \textit{unarmed} dan \textit{armed}) serta \textit{prompting} animasi terstruktur (\textit{structured grid prompt} 4 kali 2). Kedua masukan tersebut digabungkan dalam satu permintaan \textit{cloud API} secara eksklusif pada platform Together AI terhadap enam model generasi citra multimodal representatif dari enam penyedia berbeda sebagaimana tercantum pada Tabel~\ref{tab_model_together}.
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Daftar Enam Model Cloud Together AI per Provider}
 \label{tab_model_together}
@@ -250,16 +252,16 @@ OpenAI & GPT Image 2 & \$0,053 & \$0,0066 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.84\columnwidth]{figures/fig2_experiment_flow.pdf}
+\includegraphics[width=0.80\columnwidth]{figures/fig2_experiment_flow.pdf}
 \caption{Diagram alur eksperimen evaluasi komparatif enam provider model \textit{cloud} Together AI dan studi ablasi.}
 \label{fig_experiment_flow}
 \end{figure}
 
 Setiap model menerima citra referensi dan \textit{template} \textit{structured grid prompting} yang identik untuk seluruh kombinasi karakter dan aksi guna menjamin perbandingan yang adil. Setelah layanan \textit{cloud} Together AI mengembalikan satu lembar \textit{grid} mentah, citra tersebut langsung masuk ke empat tahap \textit{local CPU slicing pipeline} sebagaimana diperlihatkan pada subbagan hijau Gambar~\ref{fig_experiment_flow}. Tahap pertama mendeteksi warna latar menggunakan median piksel tepi dalam serta menghapus garis \textit{grid} solid berbasis Persamaan~(\ref{eq_grid_std}) agar siluet tubuh karakter tetap utuh. Tahap kedua memisahkan setiap sel melalui proyeksi celah horizontal dan vertikal adaptif serta melakukan \textit{alpha extraction} untuk menghasilkan latar transparan RGBA yang bersih. Tahap ketiga menerapkan \textit{2D VFX chaining} berbasis Persamaan~(\ref{eq_vfx_dist}) untuk mengikat partikel efek senjata atau debu terdekat ke klaster tubuh karakter pemancarnya sehingga tidak bocor ke \textit{frame} sebelah. Tahap keempat menormalisasi ukuran kanvas setiap \textit{frame} dengan \textit{bottom center pivot} lalu mengekspor \textit{sprite sheet} PNG beserta metadata JSON standar \textit{game engine} sebelum diukur pada tahap evaluasi.
 
-Selain komparasi utama lintas lima model pada Tabel~\ref{tab_model_together}, dilakukan pula studi ablasi terkontrol pada dua komponen inti protokol. Ablasi pertama membandingkan \textit{prompt} deskriptif biasa terhadap \textit{structured grid prompting} dengan aturan isolasi margin dan kunci pose \textit{idle}. Ablasi kedua membandingkan pemotongan \textit{grid} naif berjarak seragam terhadap \textit{deterministic local slicing} yang menyertakan penghapusan garis \textit{grid} berbasis Persamaan~(\ref{eq_grid_std}) serta pengikatan VFX dua dimensi berbasis Persamaan~(\ref{eq_vfx_dist}). Seluruh hasil pengukuran kemudian dipetakan ke dalam analisis Pareto biaya terhadap kualitas untuk menentukan konfigurasi paling optimal bagi pengembang gim indie.
+Selain komparasi utama lintas enam model pada Tabel~\ref{tab_model_together}, dilakukan pula studi ablasi terkontrol pada dua komponen inti protokol. Ablasi pertama membandingkan \textit{prompt} deskriptif biasa terhadap \textit{structured grid prompting} dengan aturan isolasi margin dan kunci pose \textit{idle}. Ablasi kedua membandingkan pemotongan \textit{grid} naif berjarak seragam terhadap \textit{deterministic local slicing} yang menyertakan penghapusan garis \textit{grid} berbasis Persamaan~(\ref{eq_grid_std}) serta pengikatan VFX dua dimensi berbasis Persamaan~(\ref{eq_vfx_dist}). Seluruh hasil pengukuran kemudian dipetakan ke dalam analisis Pareto biaya terhadap kualitas untuk menentukan konfigurasi paling optimal bagi pengembang gim indie.
 
 \section{Hasil Eksperimen dan Pengujian}
 \label{sec_eksperimen}
@@ -269,7 +271,7 @@ Selain komparasi utama lintas lima model pada Tabel~\ref{tab_model_together}, di
 
 Pengujian terkontrol lintas seluruh enam provider pada Tabel~\ref{tab_model_together} telah dijalankan penuh untuk kategori karakter humanoid tanpa senjata (\textit{unarmed}) pada ketiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{punch}) berformat \textit{grid} 4 kali 2, menghasilkan total 18 \textit{sprite sheet} (144 \textit{frame}) melalui layanan \textit{cloud API} Together AI dengan \textit{prompt} 100\% identik. Hasil agregasi kuantitatif rata rata untuk $S_{\text{id}}$, $S_{\text{temp}}$, total \textit{usable frame} dari 24 \textit{frame} uji, rata rata \textit{latency} API, serta biaya efektif $C_{\text{eff}}$ per \textit{usable frame} disajikan pada Tabel~\ref{tab_hasil_model}.
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Evaluasi Komparatif Enam Provider Together AI Kategori Unarmed (18 Sheet / 144 Frame)}
 \label{tab_hasil_model}
@@ -293,9 +295,9 @@ Berdasarkan Tabel~\ref{tab_hasil_model} dan kurva Pareto pada Gambar~\ref{fig_pa
 
 Sebaliknya, tiga model kelas menengah (Seedream 4.0, Wan 2.6 Image, dan Qwen Image 2.0) seluruhnya terdominasi pada kurva Pareto. Meskipun tarif nominal Seedream 4.0 (\$0,030) dan Qwen Image 2.0 (\$0,035) lebih rendah daripada Gemini 2.5 Flash (\$0,039), rendahnya jumlah \textit{usable frame} (masing masing 8/24 dan 10/24) melambungkan biaya efektif keduanya menjadi \$0,0113 dan \$0,0105 per \textit{usable frame}, atau lebih dari dua kali lipat biaya efektif Gemini 2.5 Flash.
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.88\columnwidth]{figures/fig4_pareto_cost_quality.pdf}
+\includegraphics[width=0.86\columnwidth]{figures/fig4_pareto_cost_quality.pdf}
 \caption{Pemetaan Pareto biaya efektif terhadap skor identitas dan perbandingan \textit{latency} \textit{cloud API} lintas enam provider Together AI pada kategori \textit{unarmed}.}
 \label{fig_pareto_cost_quality}
 \end{figure}
@@ -303,11 +305,11 @@ Sebaliknya, tiga model kelas menengah (Seedream 4.0, Wan 2.6 Image, dan Qwen Ima
 \subsection{Perbandingan Visual Lengkap Kategori Unarmed}
 \label{subsec_perbandingan_visual}
 
-Seluruh 18 hasil \textit{sprite sheet} \textit{unarmed} (6 provider kali 3 aksi) ditampilkan secara utuh dalam satu matriks visual pada Gambar~\ref{fig_visual_comparison} lengkap dengan lencana jumlah \textit{usable frame} di sudut kanan atas tiap sel. Inspeksi visual \textit{frame} demi \textit{frame} mengungkapkan lima pola kegagalan utama yang membedakan perilaku tiap provider.
+Seluruh 18 hasil \textit{sprite sheet} \textit{unarmed} (6 provider kali 3 aksi) ditampilkan secara utuh dalam satu matriks visual pada Gambar~\ref{fig_visual_comparison} lengkap dengan keterangan jumlah \textit{usable frame} di bawah tiap sel. Inspeksi visual \textit{frame} demi \textit{frame} mengungkapkan lima pola kegagalan utama yang membedakan perilaku tiap provider.
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig3_visual_comparison.pdf}
+\includegraphics[width=0.94\columnwidth]{figures/fig3_visual_comparison.pdf}
 \caption{Matriks visual lengkap seluruh 18 \textit{sprite sheet} eksperimen \textit{unarmed} (6 provider Together AI kali 3 aksi dasar \textit{walk}, \textit{jump}, dan \textit{punch}) beserta jumlah \textit{usable frame}.}
 \label{fig_visual_comparison}
 \end{figure}
@@ -318,7 +320,7 @@ Kedua, Qwen Image 2.0 pada aksi \textit{punch} (1/8) menggambar garis panel komi
 
 Sebagai pengujian lanjutan pada model optimal Gemini 2.5 Flash, dilakukan eksperimen kepadatan \textit{grid} terkontrol dengan membandingkan konfigurasi 8 \textit{frame} (4 kali 2), 12 \textit{frame} (4 kali 3), dan 16 \textit{frame} (4 kali 4) pada karakter \textit{unarmed} untuk seluruh ketiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{punch}) di bawah tarif tetap \$0,039 per panggilan API (kanvas keluaran tetap 1264 kali 848 piksel). Ringkasan hasil kuantitatif disajikan pada Tabel~\ref{tab_hasil_aksi} dan perbandingan visual aksi \textit{jump} lintas ketiga kepadatan ditunjukkan pada Gambar~\ref{fig_frame_density}.
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Evaluasi Terkontrol Kepadatan Grid 8, 12, dan 16 Frame (Gemini 2.5 Flash)}
 \label{tab_hasil_aksi}
@@ -335,9 +337,9 @@ Grid & Tinggi/Sel & $S_{\text{id}}$ & $S_{\text{temp}}$ & Usable & Lat. (s) & $C
 \end{tabular}
 \end{table}
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig6_frame_density.pdf}
+\includegraphics[width=0.95\columnwidth]{figures/fig6_frame_density.pdf}
 \caption{Perbandingan visual aksi \textit{jump} pada Gemini 2.5 Flash untuk kepadatan 8 \textit{frame} (8/8), 12 \textit{frame} (12/12), dan 16 \textit{frame} (11/16 dengan kebocoran antarbaris vertikal).}
 \label{fig_frame_density}
 \end{figure}
@@ -349,7 +351,7 @@ Tabel~\ref{tab_hasil_aksi} dan Gambar~\ref{fig_frame_density} membuktikan bahwa 
 
 Pengujian penuh berikutnya dijalankan terhadap karakter humanoid bersenjata (\textit{armed}) pada ketiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{sword slash}) lintas seluruh enam provider, menghasilkan 18 \textit{sprite sheet} tambahan (144 \textit{frame}). Hasil agregasi metrik kuantitatif beserta rubrik integritas senjata $S_{\text{prop}}$ disajikan pada Tabel~\ref{tab_hasil_armed}, sedangkan matriks visual lengkap seluruh 18 \textit{sprite sheet} \textit{armed} ditampilkan terpisah pada Gambar~\ref{fig_armed_comparison}.
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Evaluasi Komparatif Enam Provider Together AI Kategori Armed (18 Sheet / 144 Frame)}
 \label{tab_hasil_armed}
@@ -369,9 +371,9 @@ GPT Image 2 & 0,925 & 4,7/5 & 23/24 & 34,94 & \$0,0069 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig5_armed_comparison.pdf}
+\includegraphics[width=0.94\columnwidth]{figures/fig5_armed_comparison.pdf}
 \caption{Matriks visual lengkap seluruh 18 \textit{sprite sheet} eksperimen \textit{armed} (6 provider Together AI kali 3 aksi dasar \textit{walk}, \textit{jump}, dan \textit{sword slash}) beserta jumlah \textit{usable frame}.}
 \label{fig_armed_comparison}
 \end{figure}
@@ -383,7 +385,7 @@ Berdasarkan Tabel~\ref{tab_hasil_armed} dan Gambar~\ref{fig_armed_comparison}, G
 
 Untuk memverifikasi bahwa arsitektur \textit{structured grid prompting} dan \textit{local CPU slicing pipeline} tidak terbatas pada karakter humanoid tunggal, model optimal Gemini 2.5 Flash diuji lanjut pada tiga karakter \textit{non humanoid} (\textit{slime} bersyal hijau 12 \textit{frame} versi pertama, \textit{rock golem} 8 \textit{frame}, dan \textit{hover robot} 8 \textit{frame}) serta satu karakter \textit{multi subject} (karakter manusia bersama kucing pendamping 12 \textit{frame}). Khusus kategori \textit{non humanoid}, \textit{prompt} ditambahkan aturan penguncian anatomi (\textit{NO legs, NO arms, pure squishy jelly blob} untuk \textit{slime} dan gerak melayang untuk robot), sedangkan kategori \textit{multi subject} menambahkan aturan kunci posisi spasial pendamping (\textit{companion spatial lock}) agar kucing selalu berjalan di sisi kiri belakang karakter utama di setiap sel. Ringkasan \textit{prompting} khusus dan hasil kuantitatif disajikan pada Tabel~\ref{tab_generalisasi}, sementara sampel visualnya ditampilkan pada Gambar~\ref{fig_generalization}.
 
-\begin{table}[!t]
+\begin{table}[H]
 \centering
 \caption{Prompting Khusus dan Hasil Generalisasi Non Humanoid serta Multi Subject (Gemini 2.5 Flash)}
 \label{tab_generalisasi}
@@ -402,9 +404,9 @@ Girl + Cat (\textit{walk} 12f) & \textit{Companion left lock} & 0,916 & 0,983 & 
 \end{tabular}
 \end{table}
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig7_generalization.pdf}
+\includegraphics[width=0.95\columnwidth]{figures/fig7_generalization.pdf}
 \caption{Sampel visual hasil generalisasi Gemini 2.5 Flash (referensi dan empat \textit{keyframe}) pada tiga karakter \textit{non humanoid} serta satu karakter \textit{multi subject}.}
 \label{fig_generalization}
 \end{figure}
@@ -416,7 +418,7 @@ Tabel~\ref{tab_generalisasi} dan Gambar~\ref{fig_generalization} mengonfirmasi b
 
 Pengamatan empiris selama pengembangan \textit{pipeline} mengonfirmasi peran krusial dua komponen lokal terhadap kualitas keluaran model \textit{cloud}. Pertama, pada tahap \textit{strip grid lines}, pemotongan naif tanpa penyaringan standar deviasi RGB berbasis Persamaan~(\ref{eq_grid_std}) berisiko menghapus sebagian piksel tubuh karakter pada aksi \textit{idle} ketika siluet baris atas dan bawah berdiri sejajar vertikal. Penerapan ambang keseragaman warna $\tau_{\sigma}$ berhasil mempertahankan keutuhan siluet hingga menghasilkan $S_{\text{temp}} = 0,986$ pada aksi \textit{idle}.
 
-Kedua, pada tahap \textit{2D VFX chaining} berbasis Persamaan~(\ref{eq_vfx_dist}), pengikatan komponen efek terdekat secara efektif mempertahankan partikel percikan pukulan pada aksi \textit{punch} Gemini 2.5 Flash pada Gambar~\ref{fig_visual_comparison} tanpa bocor ke sel tetangga. Namun, pada aksi berayunan lebar seperti \textit{sword slash}, efek busur yang melampaui batas sel tetap memicu kebocoran parsial sehingga menegaskan pentingnya uji lanjut kategori bersenjata pada seluruh enam provider.
+Kedua, pada tahap \textit{2D VFX chaining} berbasis Persamaan~(\ref{eq_vfx_dist}), pengikatan komponen efek terdekat secara efektif mempertahankan partikel percikan pukulan pada aksi \textit{punch} Gemini 2.5 Flash pada Gambar~\ref{fig_visual_comparison} tanpa bocor ke sel tetangga. Namun, pada aksi berayunan lebar seperti \textit{sword slash}, efek busur yang melampaui batas sel tetap memicu kebocoran parsial sebagaimana terkonfirmasi pada variasi integritas senjata lintas enam provider di Tabel~\ref{tab_hasil_armed}.
 
 \section{Analisis Hasil Eksperimen dan Pengujian}
 \label{sec_analisis}
