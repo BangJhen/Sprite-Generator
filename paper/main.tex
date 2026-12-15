@@ -156,13 +156,79 @@ dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \m
 \label{sec_metodologi}
 
 \subsection{Dataset Karakter Uji dan Skenario Aksi}
-% TODO: Definisikan dua kelompok uji humanoid (tanpa properti dan dengan properti senjata) beserta daftar aksi.
+\label{subsec_dataset_karakter}
+
+Karakter uji pada studi komparatif ini dikelompokkan ke dalam dua kategori humanoid 2D bergaya \textit{pixel art} dengan sudut pandang samping (\textit{side view}) yang umum digunakan pada gim \textit{platformer} dan \textit{action} 2D. Kategori pertama adalah humanoid tanpa properti, yang merepresentasikan karakter tanpa senjata genggam seperti karakter petualang dengan aksesori punggung dan karakter humanoid dasar untuk menguji konsistensi anatomi murni. Kategori kedua adalah humanoid dengan properti senjata, yang merepresentasikan karakter komando taktis bersenjata untuk menguji kemampuan model menjaga bentuk, orientasi, dan genggaman senjata selama gerak dinamis.
+
+Setiap karakter diuji pada empat skenario aksi representatif dengan konfigurasi \textit{grid} standar 4 kali 2 yang memuat 8 \textit{frame} animasi dalam satu panggilan API. Untuk kategori tanpa properti, aksi yang diuji meliputi \textit{idle}, \textit{walk}, \textit{jump}, dan \textit{punch}. Untuk kategori bersenjata, aksi yang diuji meliputi \textit{idle}, \textit{walk}, \textit{shoot}, dan \textit{guard}. Rincian komposisi \textit{dataset} uji disajikan pada Tabel~\ref{tab_dataset_uji}.
+
+\begin{table}[!t]
+\centering
+\caption{Komposisi Dataset Karakter Uji dan Skenario Aksi}
+\label{tab_dataset_uji}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Kategori Humanoid & Karakter & Aksi & Grid & Total Sheet \\
+\midrule
+Tanpa Properti & 2 & \textit{idle, walk, jump, punch} & 4$\times$2 & 8 per model \\
+Dengan Senjata & 2 & \textit{idle, walk, shoot, guard} & 4$\times$2 & 8 per model \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Metrik Evaluasi}
-% TODO: Definisikan metrik kuantitatif, kualitatif, dan rasio biaya per frame layak pakai.
+\label{subsec_metrik_evaluasi}
+
+Evaluasi kinerja lintas model dilakukan secara objektif dengan menggabungkan metrik kualitas visual, kelayakan teknis, kecepatan \textit{inference}, dan efisiensi biaya. Pertama, konsistensi identitas karakter $S_{\text{id}}$ diukur sebagai rata rata kemiripan fitur visual antara citra referensi $I_{\text{ref}}$ dan setiap \textit{frame} hasil pemotongan $I_i$ pada Persamaan~(\ref{eq_sid}),
+\begin{equation}
+\label{eq_sid}
+S_{\text{id}} = \frac{1}{N} \sum_{i=1}^{N} \operatorname{sim}\!\left(f(I_{\text{ref}}), f(I_i)\right)
+\end{equation}
+dengan $N$ menyatakan jumlah \textit{frame} yang terekstraksi dan $f(\cdot)$ merupakan ekstraktor fitur visual yang membandingkan kesesuaian palet warna serta struktur siluet karakter. Kedua, ketajaman piksel $S_{\text{sharp}}$ dihitung dari proporsi tepi tajam nonburam serta kestabilan jumlah warna unik untuk mendeteksi gejala \textit{pixel melting}.
+
+Ketiga, stabilitas temporal $S_{\text{temp}}$ diukur melalui simpangan posisi \textit{bottom center pivot} dan kontinuitas perpindahan piksel antar \textit{frame} berurutan agar karakter tidak melompat atau bergeser liar saat diputar. Keempat, khusus kategori bersenjata, integritas properti senjata $S_{\text{prop}}$ dinilai menggunakan rubrik terstruktur berskala 1 hingga 5 yang mencakup konsistensi bentuk senjata, posisi genggaman tangan, dan ketepatan arah bidik. Kelima, efisiensi biaya nyata dihitung melalui biaya efektif per \textit{usable frame} $C_{\text{eff}}$ pada Persamaan~(\ref{eq_ceff}),
+\begin{equation}
+\label{eq_ceff}
+C_{\text{eff}} = \frac{C_{\text{sheet}}}{N_{\text{usable}}}
+\end{equation}
+dengan $N_{\text{usable}}$ menyatakan jumlah \textit{frame} dalam satu \textit{sheet} yang lolos pemotongan bersih tanpa tumpang tindih atau cacat anatomi. Selain itu, waktu respons \textit{cloud API} (\textit{latency}) dicatat dalam satuan detik per \textit{sheet} untuk memverifikasi kelayakan alur kerja cepat.
 
 \subsection{Metode Eksperimen}
-% TODO: Rinci daftar model cloud Together AI, konfigurasi structured grid prompting, dan diagram alur eksperimen.
+\label{subsec_metode_eksperimen}
+
+Eksperimen dilaksanakan mengikuti alur terstruktur pada Gambar~\ref{fig_experiment_flow}. Seluruh pengujian generatif dijalankan secara eksklusif melalui layanan \textit{cloud API} Together AI terhadap lima model generasi citra multimodal dari kelas biaya terendah hingga unggulan sebagaimana tercantum pada Tabel~\ref{tab_model_together}.
+
+\begin{table}[!t]
+\centering
+\caption{Daftar Model Cloud Together AI yang Dievaluasi}
+\label{tab_model_together}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Model & Kelas & Biaya / Sheet & Biaya / Frame \\
+\midrule
+FLUX.2 Dev & Ekonomis & \$0,015 & \$0,0019 \\
+Seedream 4.0 & Menengah Bawah & \$0,030 & \$0,0038 \\
+Gemini 2.5 Flash & Seimbang & \$0,039 & \$0,0049 \\
+Gemini 3.1 Flash & Tinggi & \$0,047 & \$0,0059 \\
+GPT Image 2 & Unggulan & \$0,053 & \$0,0066 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.84\columnwidth]{figures/fig2_experiment_flow.pdf}
+\caption{Diagram alur eksperimen evaluasi komparatif lima model \textit{cloud} Together AI dan studi ablasi.}
+\label{fig_experiment_flow}
+\end{figure}
+
+Setiap model menerima citra referensi dan \textit{template} \textit{structured grid prompting} yang identik untuk seluruh kombinasi karakter dan aksi guna menjamin perbandingan yang adil. Keluaran mentah berbentuk satu lembar \textit{grid} selanjutnya diproses secara deterministik pada CPU lokal menggunakan alur pembersihan garis \textit{grid}, ekstraksi alfa, pengikatan partikel efek dua dimensi, dan penjangkaran \textit{bottom center pivot} menjadi \textit{frame} RGBA serta metadata JSON.
+
+Selain komparasi utama lintas lima model pada Tabel~\ref{tab_model_together}, dilakukan pula studi ablasi terkontrol pada dua komponen inti protokol. Ablasi pertama membandingkan \textit{prompt} deskriptif biasa terhadap \textit{structured grid prompting} dengan aturan isolasi margin dan kunci pose \textit{idle}. Ablasi kedua membandingkan pemotongan \textit{grid} naif berjarak seragam terhadap \textit{deterministic local slicing} yang menyertakan penghapusan garis \textit{grid} berbasis Persamaan~(\ref{eq_grid_std}) serta pengikatan VFX dua dimensi berbasis Persamaan~(\ref{eq_vfx_dist}). Seluruh hasil pengukuran kemudian dipetakan ke dalam analisis Pareto biaya terhadap kualitas untuk menentukan konfigurasi paling optimal bagi pengembang gim indie.
 
 \section{Hasil Eksperimen dan Pengujian}
 \label{sec_eksperimen}
