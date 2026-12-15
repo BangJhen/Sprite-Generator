@@ -187,7 +187,7 @@ Dengan Senjata & 1 & \textit{walk, jump, sword slash} & 4$\times$2 & 3 per model
 
 \begin{table}[!t]
 \centering
-\caption{Struktur Structured Grid Prompting Terkunci (Kategori Unarmed)}
+\caption{Struktur Structured Grid Prompting Terkunci (Unarmed dan Armed)}
 \label{tab_prompt_unarmed}
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
@@ -202,6 +202,8 @@ Aksi \textit{Walk} & \textit{Frame 1 right foot heel strike, Frame 2 down shift,
 Aksi \textit{Jump} & \textit{Frame 1 standing ready, Frame 2 deep crouch anticipation, Frame 3 upward launch stretch, Frame 4 to 5 airborne apex knees tucked, Frame 6 descending, Frame 7 landing squash, Frame 8 recover standing.} \\
 \midrule
 Aksi \textit{Punch} & \textit{Frame 1 fighting stance, Frame 2 rear fist wind up twist, Frame 3 to 5 explosive forward lunge punch full arm extension, Frame 6 follow through, Frame 7 to 8 pull back to fighting stance.} \\
+\midrule
+\textit{Sword Slash} & \textit{Frame 1 ready stance holding sword, Frame 2 to 3 draw sword overhead wind up, Frame 4 to 6 dynamic forward lunge sword slash with bright pixel slash arc, Frame 7 to 8 recovery back to ready stance holding sword.} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -303,12 +305,12 @@ Sebaliknya, tiga model kelas menengah (Seedream 4.0, Wan 2.6 Image, dan Qwen Ima
 
 Seluruh 18 hasil \textit{sprite sheet} \textit{unarmed} (6 provider kali 3 aksi) ditampilkan secara utuh dalam satu matriks visual pada Gambar~\ref{fig_visual_comparison} lengkap dengan lencana jumlah \textit{usable frame} di sudut kanan atas tiap sel. Inspeksi visual \textit{frame} demi \textit{frame} mengungkapkan lima pola kegagalan utama yang membedakan perilaku tiap provider.
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.86\textwidth]{figures/fig3_visual_comparison.pdf}
-\caption{Matriks visual lengkap seluruh 18 \textit{sprite sheet} eksperimen \textit{unarmed} (6 provider Together AI kali 3 aksi dasar \textit{walk}, \textit{jump}, dan \textit{punch}) beserta jumlah \textit{usable frame} masing masing.}
+\includegraphics[width=\columnwidth]{figures/fig3_visual_comparison.pdf}
+\caption{Matriks visual lengkap seluruh 18 \textit{sprite sheet} eksperimen \textit{unarmed} (6 provider Together AI kali 3 aksi dasar \textit{walk}, \textit{jump}, dan \textit{punch}) beserta jumlah \textit{usable frame}.}
 \label{fig_visual_comparison}
-\end{figure*}
+\end{figure}
 
 Pertama, Seedream 4.0 (\textit{walk} 0/8 dan \textit{jump} 2/8), Wan 2.6 Image (\textit{jump} 0/8), serta Qwen Image 2.0 (\textit{jump} 1/8) mengalami keruntuhan tata letak satu baris (\textit{one row layout collapse}) di mana model menggambar deretan karakter raksasa dalam satu baris horizontal alih alih \textit{grid} 4 kali 2 sehingga pemotong dua baris membelah kepala dan tubuh karakter. Menariknya, Wan 2.6 Image tampil sangat tajam pada aksi horizontal (\textit{walk} 8/8 dan \textit{punch} 7/8), tetapi gagal total begitu \textit{prompt} memuat perpindahan vertikal pada \textit{jump}.
 
@@ -337,6 +339,40 @@ Aksi (Frame) & $S_{\text{id}}$ & $S_{\text{temp}}$ & Usable & Lat. (s) & $C_{\te
 \end{tabular}
 \end{table}
 
+\subsection{Evaluasi dan Perbandingan Visual Kategori Armed}
+\label{subsec_eval_armed}
+
+Pengujian penuh berikutnya dijalankan terhadap karakter humanoid bersenjata (\textit{armed}) pada ketiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{sword slash}) lintas seluruh enam provider, menghasilkan 18 \textit{sprite sheet} tambahan (144 \textit{frame}). Hasil agregasi metrik kuantitatif beserta rubrik integritas senjata $S_{\text{prop}}$ disajikan pada Tabel~\ref{tab_hasil_armed}, sedangkan matriks visual lengkap seluruh 18 \textit{sprite sheet} \textit{armed} ditampilkan terpisah pada Gambar~\ref{fig_armed_comparison}.
+
+\begin{table}[!t]
+\centering
+\caption{Evaluasi Komparatif Enam Provider Together AI Kategori Armed (18 Sheet / 144 Frame)}
+\label{tab_hasil_armed}
+\footnotesize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & $S_{\text{id}}$ & $S_{\text{prop}}$ & Usable & Lat. (s) & $C_{\text{eff}}$ \\
+\midrule
+FLUX.2 Dev & 0,883 & 3,5/5 & 19/24 & 21,01 & \$0,0024 \\
+Seedream 4.0 & 0,729 & 2,2/5 & 14/24 & 36,15 & \$0,0064 \\
+Wan 2.6 Image & 0,889 & 4,5/5 & 23/24 & 19,74 & \$0,0039 \\
+Qwen Image 2.0 & 0,892 & 4,0/5 & 20/24 & 15,53 & \$0,0053 \\
+Gemini 2.5 Flash & 0,961 & 4,8/5 & 24/24 & 12,69 & \$0,0049 \\
+GPT Image 2 & 0,925 & 4,7/5 & 23/24 & 34,94 & \$0,0069 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_armed_comparison.pdf}
+\caption{Matriks visual lengkap seluruh 18 \textit{sprite sheet} eksperimen \textit{armed} (6 provider Together AI kali 3 aksi dasar \textit{walk}, \textit{jump}, dan \textit{sword slash}) beserta jumlah \textit{usable frame}.}
+\label{fig_armed_comparison}
+\end{figure}
+
+Berdasarkan Tabel~\ref{tab_hasil_armed} dan Gambar~\ref{fig_armed_comparison}, Gemini 2.5 Flash kembali menjadi satu satunya model dengan tingkat kelayakan 100\% (24/24 \textit{frame}), skor identitas tertinggi ($S_{\text{id}} = 0,961$), integritas senjata tertinggi ($S_{\text{prop}} = 4,8/5$), serta waktu respons tercepat (12,69 detik) dengan busur tebasan bersih tanpa bocor sel. Wan 2.6 Image mencatat lonjakan kinerja signifikan pada kategori bersenjata (23/24 layak pakai, $S_{\text{prop}} = 4,5/5$, \$0,0039 per \textit{usable frame}) tanpa mengulang kegagalan satu baris pada \textit{jump}. GPT Image 2 juga menjaga ketajaman bilah dan efek tebasan hijau dengan sangat baik (23/24, $S_{\text{prop}} = 4,7/5$), namun satu sel \textit{jump} (\textit{frame} ke 4) menumpuk dua karakter jongkok sekaligus dan waktu respons meningkat menjadi 34,94 detik. Sebaliknya, Seedream 4.0 memunculkan pola kegagalan baru berupa hilangnya properti senjata (\textit{prop vanishing}) pada sebagian \textit{frame} \textit{walk} dan \textit{jump} serta hilangnya jaket hijau pada \textit{sword slash} ($S_{\text{prop}} = 2,2/5$), sementara FLUX.2 Dev memunculkan duplikasi pedang silang pada \textit{jump} ($S_{\text{prop}} = 3,5/5$).
+
 \subsection{Studi Ablasi Prompting dan Local Slicing}
 \label{subsec_ablasi}
 
@@ -351,14 +387,14 @@ Hasil pengujian penuh kategori \textit{unarmed} lintas enam provider pada BAB~\r
 
 Temuan metodologis penting juga muncul pada keluaran Qwen Image 2.0 aksi \textit{walk}, yang memperoleh skor stabilitas temporal sangat tinggi ($S_{\text{temp}} = 0,992$) padahal secara visual mengalami \textit{motion collapse} dengan langkah kaki hampir statis. Gejala ini menunjukkan bahwa metrik stabilitas \textit{pivot} otomatis wajib dipadukan dengan evaluasi visual atau metrik amplitudo gerak agar animasi statis tidak salah dinilai sebagai animasi paling stabil.
 
-Dari sisi efisiensi ekonomi bagi pengembang gim independen, kombinasi \textit{cloud inference} satu panggilan pada Gemini 2.5 Flash dan \textit{local CPU slicing pipeline} mampu menghasilkan satu siklus aksi siap pakai dalam 11,88 detik dengan biaya di bawah \$0,04 tanpa kebutuhan GPU lokal, bahkan turun hingga \$0,0028 per \textit{usable frame} pada \textit{grid} 16 \textit{frame}. Hal ini secara langsung mendukung pengurangan biaya produksi studio kecil (SDG ke 8) serta demokratisasi akses teknologi AI kreatif (SDG ke 9). Adapun keterbatasan utama saat ini adalah pengujian lintas enam provider baru diselesaikan penuh untuk kategori \textit{unarmed}, sedangkan pengujian kategori bersenjata (\textit{armed}) pada karakter pendekar berpedang beserta ablasi kuantitatif pemotong naif dijadwalkan pada tahap eksperimen berikutnya.
+Dari sisi efisiensi ekonomi bagi pengembang gim independen, total 36 \textit{sprite sheet} (288 \textit{frame}) lintas kategori \textit{unarmed} dan \textit{armed} menegaskan posisi Gemini 2.5 Flash sebagai solusi produksi terbaik dengan tingkat kelayakan gabungan 48 dari 48 \textit{frame} (100\%), waktu respons rata rata 12,29 detik, dan biaya \$0,0049 per \textit{usable frame} tanpa kebutuhan GPU lokal, bahkan turun hingga \$0,0028 per \textit{usable frame} pada \textit{grid} 16 \textit{frame}. Hal ini secara langsung mendukung pengurangan biaya produksi studio kecil (SDG ke 8) serta demokratisasi akses teknologi AI kreatif (SDG ke 9). Menariknya, pada kategori bersenjata, kehadiran properti pedang yang kontras pada citra referensi justru membantu Wan 2.6 Image dan Qwen Image 2.0 menstabilkan tata letak \textit{grid} dibandingkan kategori tanpa senjata, sedangkan Seedream 4.0 tetap mengalami \textit{prop vanishing}. Adapun keterbatasan utama penelitian ini adalah cakupan pengujian masih dibatasi pada satu sudut pandang samping (\textit{side view}) dan evaluasi rubrik properti dilakukan secara visual oleh peneliti.
 
 \section{Kesimpulan}
 \label{sec_kesimpulan}
 
-Makalah ini telah menyajikan evaluasi komparatif enam provider model generasi citra \textit{cloud} di Together AI pada kategori karakter humanoid 2D tanpa senjata (\textit{unarmed}) dengan tiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{punch}). Hasil pengujian terhadap 18 \textit{sprite sheet} (144 \textit{frame}) mengidentifikasi tiga titik batas Pareto yang jelas, yakni FLUX.2 Dev sebagai opsi draf paling ekonomis (\$0,0024 per \textit{usable frame}, 19/24 layak pakai), Gemini 2.5 Flash sebagai pilihan produksi paling optimal (\$0,0049 per \textit{usable frame}, 24/24 layak pakai, tercepat 11,88 detik), dan GPT Image 2 sebagai pilihan fidelitas identitas tertinggi ($S_{\text{id}} = 0,919$, 24/24 layak pakai, \$0,0066 per \textit{usable frame}). Sebaliknya, Seedream 4.0, Wan 2.6 Image, dan Qwen Image 2.0 terdominasi akibat kegagalan tata letak satu baris pada aksi vertikal \textit{jump} dan artefak batas panel.
+Makalah ini telah menyajikan evaluasi komparatif menyeluruh terhadap enam provider model generasi citra \textit{cloud} di Together AI pada kategori karakter humanoid 2D tanpa senjata (\textit{unarmed}) dan bersenjata (\textit{armed}) untuk tiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{attack}). Dari total 36 \textit{sprite sheet} (288 \textit{frame}), Gemini 2.5 Flash tampil sebagai pilihan produksi paling optimal dengan kelayakan sempurna 48 dari 48 \textit{frame} (100\%), waktu respons tercepat 12,29 detik, skor integritas senjata tertinggi ($S_{\text{prop}} = 4,8/5$), dan biaya efektif \$0,0049 per \textit{usable frame}. FLUX.2 Dev menempati batas Pareto draf termurah (\$0,0024 per \textit{usable frame}, 38/48 layak pakai), Wan 2.6 Image unggul sebagai opsi hemat kategori bersenjata (\$0,0039 per \textit{usable frame}, 23/24 layak pakai), dan GPT Image 2 menempati kelas fidelitas tinggi (47/48 layak pakai, \$0,0068 per \textit{usable frame}), sedangkan Seedream 4.0 dan Qwen Image 2.0 terdominasi oleh kegagalan tata letak satu baris serta \textit{prop vanishing}.
 
-Pada tahap lanjutan, penelitian ini akan mengeksekusi matriks pengujian kategori karakter humanoid bersenjata (\textit{armed}) untuk seluruh enam provider dengan rubrik integritas senjata $S_{\text{prop}}$ serta melengkapi studi ablasi kuantitatif pemotong lokal guna menghasilkan panduan komparatif yang menyeluruh bagi pengembang gim independen.
+Pada penelitian lanjutan, kerangka evaluasi komparatif ini dapat diperluas ke animasi banyak arah (\textit{top down four directional}), karakter nonhumanoid, serta optimasi otomatis parameter \textit{prompt} guna menekan kegagalan tata letak pada model berbiaya rendah.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
