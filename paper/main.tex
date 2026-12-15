@@ -77,7 +77,7 @@ Penelitian ini bertujuan membandingkan kinerja kualitas visual dan efisiensi bia
 Berikut adalah batasan yang ditetapkan dalam penelitian ini.
 \begin{itemize}
     \item Seluruh model generatif yang dibandingkan berasal secara eksklusif dari platform Together AI dan dijalankan melalui layanan \textit{cloud API} cepat, tanpa menjalankan eksperimen model lokal maupun difusi video berat berbasis GPU terpisah.
-    \item Karakter uji dibatasi pada humanoid 2D bergaya \textit{pixel art} tanpa properti dan humanoid dengan properti senjata.
+    \item Evaluasi komparatif lintas enam provider difokuskan pada humanoid 2D bergaya \textit{pixel art} tanpa senjata (\textit{unarmed}) dan bersenjata (\textit{armed}), sedangkan model paling optimal diuji lanjut untuk generalisasi pada karakter \textit{non humanoid} serta \textit{multi subject}.
     \item Masukan berupa satu citra referensi statis beserta deskripsi teks aksi, dengan keluaran berupa \textit{frame} RGBA, \textit{sprite sheet}, dan metadata JSON standar \textit{game engine}.
     \item Studi ini berfokus pada evaluasi komparatif biaya, kualitas, dan pola kegagalan lintas model \textit{cloud} sesuai tarif publik yang berlaku, tanpa melatih bobot model difusi baru dari awal.
 \end{itemize}
@@ -378,6 +378,39 @@ GPT Image 2 & 0,925 & 4,7/5 & 23/24 & 34,94 & \$0,0069 \\
 
 Berdasarkan Tabel~\ref{tab_hasil_armed} dan Gambar~\ref{fig_armed_comparison}, Gemini 2.5 Flash kembali menjadi satu satunya model dengan tingkat kelayakan 100\% (24/24 \textit{frame}), skor identitas tertinggi ($S_{\text{id}} = 0,961$), integritas senjata tertinggi ($S_{\text{prop}} = 4,8/5$), serta waktu respons tercepat (12,69 detik) dengan busur tebasan bersih tanpa bocor sel. Wan 2.6 Image mencatat lonjakan kinerja signifikan pada kategori bersenjata (23/24 layak pakai, $S_{\text{prop}} = 4,5/5$, \$0,0039 per \textit{usable frame}) tanpa mengulang kegagalan satu baris pada \textit{jump}. GPT Image 2 juga menjaga ketajaman bilah dan efek tebasan hijau dengan sangat baik (23/24, $S_{\text{prop}} = 4,7/5$), namun satu sel \textit{jump} (\textit{frame} ke 4) menumpuk dua karakter jongkok sekaligus dan waktu respons meningkat menjadi 34,94 detik. Sebaliknya, Seedream 4.0 memunculkan pola kegagalan baru berupa hilangnya properti senjata (\textit{prop vanishing}) pada sebagian \textit{frame} \textit{walk} dan \textit{jump} serta hilangnya jaket hijau pada \textit{sword slash} ($S_{\text{prop}} = 2,2/5$), sementara FLUX.2 Dev memunculkan duplikasi pedang silang pada \textit{jump} ($S_{\text{prop}} = 3,5/5$).
 
+\subsection{Uji Generalisasi Non Humanoid dan Multi Subject (Gemini 2.5 Flash)}
+\label{subsec_generalisasi}
+
+Untuk memverifikasi bahwa arsitektur \textit{structured grid prompting} dan \textit{local CPU slicing pipeline} tidak terbatas pada karakter humanoid tunggal, model optimal Gemini 2.5 Flash diuji lanjut pada tiga karakter \textit{non humanoid} (\textit{slime} bersyal hijau 12 \textit{frame} versi pertama, \textit{rock golem} 8 \textit{frame}, dan \textit{hover robot} 8 \textit{frame}) serta satu karakter \textit{multi subject} (karakter manusia bersama kucing pendamping 12 \textit{frame}). Khusus kategori \textit{non humanoid}, \textit{prompt} ditambahkan aturan penguncian anatomi (\textit{NO legs, NO arms, pure squishy jelly blob} untuk \textit{slime} dan gerak melayang untuk robot), sedangkan kategori \textit{multi subject} menambahkan aturan kunci posisi spasial pendamping (\textit{companion spatial lock}) agar kucing selalu berjalan di sisi kiri belakang karakter utama di setiap sel. Ringkasan \textit{prompting} khusus dan hasil kuantitatif disajikan pada Tabel~\ref{tab_generalisasi}, sementara sampel visualnya ditampilkan pada Gambar~\ref{fig_generalization}.
+
+\begin{table}[!t]
+\centering
+\caption{Prompting Khusus dan Hasil Generalisasi Non Humanoid serta Multi Subject (Gemini 2.5 Flash)}
+\label{tab_generalisasi}
+\footnotesize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Karakter (Aksi) & Aturan Prompt Khusus & $S_{\text{id}}$ & $S_{\text{temp}}$ & Usable & $C_{\text{eff}}$ \\
+\midrule
+Slime (\textit{walk} 12f) & \textit{No limbs, jelly bounce} & 0,861 & 0,989 & 12/12 & \$0,0033 \\
+Slime (\textit{jump} 12f) & \textit{Squash stretch blob} & 0,828 & 0,974 & 12/12 & \$0,0033 \\
+Rock Golem (\textit{walk} 8f) & \textit{Heavy rock stride} & 0,935 & 0,986 & 8/8 & \$0,0049 \\
+Hover Robot (\textit{walk} 8f) & \textit{Hover glide rings} & 0,904 & 0,980 & 8/8 & \$0,0049 \\
+Girl + Cat (\textit{walk} 12f) & \textit{Companion left lock} & 0,916 & 0,983 & 12/12 & \$0,0033 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig7_generalization.pdf}
+\caption{Sampel visual hasil generalisasi Gemini 2.5 Flash (referensi dan empat \textit{keyframe}) pada tiga karakter \textit{non humanoid} serta satu karakter \textit{multi subject}.}
+\label{fig_generalization}
+\end{figure}
+
+Tabel~\ref{tab_generalisasi} dan Gambar~\ref{fig_generalization} mengonfirmasi bahwa seluruh 52 \textit{frame} uji generalisasi mencapai kelayakan 100\% tanpa halusinasi tungkai manusia pada \textit{slime}, dengan partikel mengambang (tetesan \textit{slime}, kerikil \textit{golem}, dan cincin energi robot) terikat utuh oleh \textit{2D VFX chaining}. Pada \textit{multi subject} (\textit{Girl + Cat}), aturan kunci posisi spasial berhasil menjaga kucing pendamping tetap sinkron di belakang karakter utama sepanjang 12 \textit{frame} dengan biaya efektif \$0,0033 per \textit{usable frame}.
+
 \subsection{Studi Ablasi Prompting dan Local Slicing}
 \label{subsec_ablasi}
 
@@ -397,9 +430,9 @@ Dari sisi efisiensi ekonomi bagi pengembang gim independen, total 36 \textit{spr
 \section{Kesimpulan}
 \label{sec_kesimpulan}
 
-Makalah ini telah menyajikan evaluasi komparatif menyeluruh terhadap enam provider model generasi citra \textit{cloud} di Together AI pada kategori karakter humanoid 2D tanpa senjata (\textit{unarmed}) dan bersenjata (\textit{armed}) untuk tiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{attack}). Dari total 36 \textit{sprite sheet} (288 \textit{frame}), Gemini 2.5 Flash tampil sebagai pilihan produksi paling optimal dengan kelayakan sempurna 48 dari 48 \textit{frame} (100\%), waktu respons tercepat 12,29 detik, skor integritas senjata tertinggi ($S_{\text{prop}} = 4,8/5$), dan biaya efektif \$0,0049 per \textit{usable frame}. FLUX.2 Dev menempati batas Pareto draf termurah (\$0,0024 per \textit{usable frame}, 38/48 layak pakai), Wan 2.6 Image unggul sebagai opsi hemat kategori bersenjata (\$0,0039 per \textit{usable frame}, 23/24 layak pakai), dan GPT Image 2 menempati kelas fidelitas tinggi (47/48 layak pakai, \$0,0068 per \textit{usable frame}), sedangkan Seedream 4.0 dan Qwen Image 2.0 terdominasi oleh kegagalan tata letak satu baris serta \textit{prop vanishing}.
+Makalah ini telah menyajikan evaluasi komparatif menyeluruh terhadap enam provider model generasi citra \textit{cloud} di Together AI pada kategori karakter humanoid 2D tanpa senjata (\textit{unarmed}) dan bersenjata (\textit{armed}) untuk tiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{attack}), dilanjutkan uji kepadatan \textit{frame} serta generalisasi \textit{non humanoid} dan \textit{multi subject}. Dari total 36 \textit{sprite sheet} komparatif (288 \textit{frame}), Gemini 2.5 Flash tampil sebagai pilihan produksi paling optimal dengan kelayakan sempurna 48 dari 48 \textit{frame} (100\%), waktu respons tercepat 12,29 detik, skor integritas senjata tertinggi ($S_{\text{prop}} = 4,8/5$), dan biaya efektif \$0,0049 per \textit{usable frame}. FLUX.2 Dev menempati batas Pareto draf termurah (\$0,0024 per \textit{usable frame}, 38/48 layak pakai), Wan 2.6 Image unggul sebagai opsi hemat kategori bersenjata (\$0,0039 per \textit{usable frame}, 23/24 layak pakai), dan GPT Image 2 menempati kelas fidelitas tinggi (47/48 layak pakai, \$0,0068 per \textit{usable frame}), sedangkan Seedream 4.0 dan Qwen Image 2.0 terdominasi oleh kegagalan tata letak satu baris serta \textit{prop vanishing}.
 
-Pada penelitian lanjutan, kerangka evaluasi komparatif ini dapat diperluas ke animasi banyak arah (\textit{top down four directional}), karakter nonhumanoid, serta optimasi otomatis parameter \textit{prompt} guna menekan kegagalan tata letak pada model berbiaya rendah.
+Lebih lanjut, uji terkontrol pada Gemini 2.5 Flash membuktikan bahwa kepadatan 12 \textit{frame} (4 kali 3) merupakan \textit{sweet spot} arsitektur yang menurunkan biaya 33\% menjadi \$0,0033 per \textit{usable frame} dengan kelayakan 100\% (36/36), sebelum keterbatasan kanvas 1,07 megapiksel memicu kebocoran vertikal pada 16 \textit{frame}. Pengujian generalisasi juga memvalidasi kelayakan 100\% (52/52 \textit{frame}) pada karakter \textit{non humanoid} (\textit{slime}, \textit{golem}, robot melayang) dan \textit{multi subject} (karakter beserta kucing pendamping). Pada penelitian lanjutan, kerangka ini dapat diperluas ke animasi banyak arah (\textit{top down four directional}) serta optimasi otomatis parameter \textit{prompt} untuk menekan kegagalan tata letak pada model berbiaya rendah.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
