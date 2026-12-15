@@ -158,9 +158,16 @@ dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \m
 \subsection{Dataset Karakter Uji dan Skenario Aksi}
 \label{subsec_dataset_karakter}
 
-Karakter uji pada studi komparatif ini terdiri atas dua karakter humanoid 2D bergaya \textit{pixel art} dengan sudut pandang samping (\textit{side view}) yang seragam dari sisi proporsi dan ketebalan garis tepi. Karakter pertama adalah humanoid tanpa properti (\textit{unarmed}), yakni karakter berkemeja biru tanpa senjata genggam untuk menguji konsistensi anatomi murni. Karakter kedua adalah humanoid dengan properti senjata (\textit{armed}), yakni pendekar bersyal hijau yang menggenggam pedang di tangan untuk menguji kemampuan model menjaga bentuk bilah, genggaman tangan, serta gerak sekunder syal selama animasi berlangsung.
+Karakter uji pada studi komparatif ini terdiri atas dua karakter humanoid 2D bergaya \textit{pixel art} dengan sudut pandang samping (\textit{side view}) yang seragam dari sisi proporsi dan ketebalan garis tepi sebagaimana ditampilkan pada Gambar~\ref{fig_ref_characters}. Karakter pertama adalah humanoid tanpa properti (\textit{unarmed}), yakni karakter berkemeja biru tanpa senjata genggam untuk menguji konsistensi anatomi murni. Karakter kedua adalah humanoid dengan properti senjata (\textit{armed}), yakni pendekar bersyal hijau yang menggenggam pedang di tangan untuk menguji kemampuan model menjaga bentuk bilah, genggaman tangan, serta gerak sekunder syal selama animasi berlangsung.
 
-Setiap karakter diuji pada tiga skenario aksi dasar yang wajib ada pada gim 2D dengan konfigurasi \textit{grid} standar 4 kali 2 (8 \textit{frame}) dalam satu panggilan API, yakni \textit{walk}, \textit{jump}, dan \textit{attack}. Aksi \textit{attack} disesuaikan dengan konteks masing masing karakter, yaitu \textit{punch} untuk karakter tanpa senjata dan \textit{sword slash} untuk karakter bersenjata. Rincian komposisi \textit{dataset} uji disajikan pada Tabel~\ref{tab_dataset_uji}.
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.82\columnwidth]{figures/fig_ref_characters.pdf}
+\caption{Dua citra referensi karakter uji humanoid 2D \textit{pixel art} yang digunakan sebagai masukan pada seluruh model \textit{cloud} Together AI.}
+\label{fig_ref_characters}
+\end{figure}
+
+Setiap karakter diuji pada tiga skenario aksi dasar yang wajib ada pada gim 2D dengan konfigurasi \textit{grid} standar 4 kali 2 (8 \textit{frame}) dalam satu panggilan API, yakni \textit{walk}, \textit{jump}, dan \textit{attack}. Aksi \textit{attack} disesuaikan dengan konteks masing masing karakter, yaitu \textit{punch} untuk karakter tanpa senjata dan \textit{sword slash} untuk karakter bersenjata. Rincian komposisi \textit{dataset} uji disajikan pada Tabel~\ref{tab_dataset_uji}, sedangkan struktur \textit{structured grid prompting} terkunci yang dikirimkan secara identik kepada seluruh enam provider pada eksperimen \textit{unarmed} dirangkum pada Tabel~\ref{tab_prompt_unarmed}.
 
 \begin{table}[!t]
 \centering
@@ -174,6 +181,27 @@ Kategori Humanoid & Karakter & Aksi Dasar & Grid & Total Sheet \\
 \midrule
 Tanpa Senjata & 1 & \textit{walk, jump, punch} & 4$\times$2 & 3 per model \\
 Dengan Senjata & 1 & \textit{walk, jump, sword slash} & 4$\times$2 & 3 per model \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Struktur Structured Grid Prompting Terkunci (Kategori Unarmed)}
+\label{tab_prompt_unarmed}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lp{5.8cm}@{}}
+\toprule
+Komponen & Isi Instruksi Terkunci (Identik untuk 6 Provider) \\
+\midrule
+\textit{Wrapper} Global & \textit{4 columns by 2 rows (8 frames), facing right, exact character design and palette, pure white \#FFFFFF background, 65\% to 70\% cell height with generous margin, loop return rule, no grid lines, no text, no ground shadow.} \\
+\midrule
+Aksi \textit{Walk} & \textit{Frame 1 right foot heel strike, Frame 2 down shift, Frame 3 passing stride, Frame 4 push off high point, Frame 5 left foot heel strike, Frame 6 down shift, Frame 7 passing stride, Frame 8 push off back to loop.} \\
+\midrule
+Aksi \textit{Jump} & \textit{Frame 1 standing ready, Frame 2 deep crouch anticipation, Frame 3 upward launch stretch, Frame 4 to 5 airborne apex knees tucked, Frame 6 descending, Frame 7 landing squash, Frame 8 recover standing.} \\
+\midrule
+Aksi \textit{Punch} & \textit{Frame 1 fighting stance, Frame 2 rear fist wind up twist, Frame 3 to 5 explosive forward lunge punch full arm extension, Frame 6 follow through, Frame 7 to 8 pull back to fighting stance.} \\
 \bottomrule
 \end{tabular}
 \end{table}
