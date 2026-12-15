@@ -23,16 +23,14 @@ Dokumen ini merinci **daftar 6 model (1 model per provider)**, **gambar referens
 ## 2. Daftar Gambar Referensi Karakter Uji (2 Karakter Kontras)
 
 1. **Karakter A — Humanoid Tanpa Properti (`Unarmed`)**:
-   - File: `output/studio_jobs/ca5e2fba56/reference.png` (*Chibi Character in Blue Shirt*)
-   - Ciri: Gaya *pixel art* 3/4 samping, kemeja biru, celana gelap, kacamata, tangan kosong (tanpa senjata/properti).
+   - File: `assets/Chibi-Blue-Unarmed.png` *(identik dengan `output/studio_jobs/ca5e2fba56/reference.png`)*
+   - Ciri: Gaya *pixel art* 3/4 samping menghadap kanan, kemeja biru, celana gelap, kacamata, tangan kosong (tanpa senjata/properti).
    - Aksi uji: `walk`, `jump`, `punch` (`4x2` = 8 frame, `facing=right`).
 
-2. **Karakter B — Humanoid Dengan Properti / Senjata (`Armed / With Props`)**:
-   - **Catatan Penting:** `assets/Tactical-Commando.png` setelah dicek visual ternyata **tangan kosong tanpa senapan** dan menghadap depan (*front-facing*).
-   - **Pilihan Karakter B yang sudah tersedia di repo:**
-     - **Pilihan B1 (Rekomendasi — gaya 100% setara Chibi Blue):** `output/studio_jobs/characters/21e17f3c2a/reference.png` (*Pixel Tech Adventurer with Leaf Cloak*) — memegang **buku sihir/grimoire + lentera gantung + jubah & ransel**, aksi serangan: `magic_cast` (atau `sword_slash`).
-     - **Pilihan B2:** `assets/pixel_character_reference.png` (*Red-Cloak Pixel Swordsman*) — membawa **pedang di punggung**, aksi serangan: `sword_slash`.
-     - **Pilihan B3:** Gunakan gambar karakter bersenjata baru pilihan Anda (misal karakter memegang pedang/senapan di tangan) sebelum eksekusi dimulai.
+2. **Karakter B — Humanoid Dengan Senjata (`Armed`)**:
+   - File: `assets/Green-Scarf-Swordsman.png` *(karakter pilihan user — gaya chibi-pixel 100% setara Karakter A!)*
+   - Ciri: Gaya *pixel art* 3/4 samping menghadap kanan, jaket & syal hijau berkibar, celana kargo gelap, sepatu putih, **memegang pedang bermata logam & pelindung gagang emas di tangan**.
+   - Aksi uji: `walk`, `jump`, `sword_slash` (`4x2` = 8 frame, `facing=right`).
 
 ---
 
@@ -55,14 +53,9 @@ smooth 8-frame casual side-view walking cycle: Frame 1 right foot forward heel s
 8-frame unarmed melee punch attack: Frame 1 fighting stance, Frame 2 rear fist wind-up twist, Frame 3-5 explosive forward lunge punch with full arm extension, Frame 6 follow-through, Frame 7-8 pull back to fighting stance
 ```
 
-### Aksi 3B — `attack` (untuk Karakter B `Armed / With Props`, 8 frame)
-- Jika **pedang (`sword_slash`)**:
+### Aksi 3B — `sword_slash` (Attack untuk Karakter B `Armed`, 8 frame)
 ```text
-Frame 1 ready stance with sword, Frame 2-3 draw sword overhead wind-up, Frame 4-6 dynamic forward lunge sword slash with bright pixel slash arc, Frame 7-8 recovery back to ready stance
-```
-- Jika **buku sihir (`magic_cast`)**:
-```text
-8-frame side-view magic spell cast holding the grimoire book: Frame 1 ready stance holding book open, Frame 2-3 raise hand and channel glowing green pixel magic energy from book, Frame 4-6 unleash bright forward magic energy burst while gripping book steadily, Frame 7-8 lower hand and return to ready stance
+Frame 1 ready stance holding sword, Frame 2-3 draw sword overhead wind-up, Frame 4-6 dynamic forward lunge sword slash with bright pixel slash arc, Frame 7-8 recovery back to ready stance holding sword
 ```
 
 ---
@@ -79,8 +72,8 @@ Frame 1 ready stance with sword, Frame 2-3 draw sword overhead wind-up, Frame 4-
 | `Qwen/Qwen-Image-2.0` | [ ] Run | [ ] Run | [ ] Run |
 | `google/flash-image-2.5` | [x] `fa0652401b` | [x] `4de673397d` | [x] `ca5e2fba56` |
 
-### Karakter B — Karakter Bersenjata / Properti (`Armed / Props`)
-| Model | `walk` | `jump` | `attack` (`sword_slash` / `magic_cast`) |
+### Karakter B — Green Scarf Swordsman (`Armed`)
+| Model | `walk` | `jump` | `sword_slash` |
 |---|---|---|---|
 | `black-forest-labs/FLUX.2-dev` | [ ] Run | [ ] Run | [ ] Run |
 | `ByteDance-Seed/Seedream-4.0` | [ ] Run | [ ] Run | [ ] Run |

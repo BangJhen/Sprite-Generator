@@ -158,9 +158,9 @@ dengan $\Delta x = \max(0, x_{A0} - x_{B1}, x_{B0} - x_{A1})$ dan $\Delta y = \m
 \subsection{Dataset Karakter Uji dan Skenario Aksi}
 \label{subsec_dataset_karakter}
 
-Karakter uji pada studi komparatif ini dikelompokkan ke dalam dua kategori humanoid 2D bergaya \textit{pixel art} dengan sudut pandang samping (\textit{side view}) yang umum digunakan pada gim \textit{platformer} dan \textit{action} 2D. Kategori pertama adalah humanoid tanpa properti, yang merepresentasikan karakter tanpa senjata genggam seperti karakter petualang dengan aksesori punggung dan karakter humanoid dasar untuk menguji konsistensi anatomi murni. Kategori kedua adalah humanoid dengan properti senjata, yang merepresentasikan karakter komando taktis bersenjata untuk menguji kemampuan model menjaga bentuk, orientasi, dan genggaman senjata selama gerak dinamis.
+Karakter uji pada studi komparatif ini terdiri atas dua karakter humanoid 2D bergaya \textit{pixel art} dengan sudut pandang samping (\textit{side view}) yang seragam dari sisi proporsi dan ketebalan garis tepi. Karakter pertama adalah humanoid tanpa properti (\textit{unarmed}), yakni karakter berkemeja biru tanpa senjata genggam untuk menguji konsistensi anatomi murni. Karakter kedua adalah humanoid dengan properti senjata (\textit{armed}), yakni pendekar bersyal hijau yang menggenggam pedang di tangan untuk menguji kemampuan model menjaga bentuk bilah, genggaman tangan, serta gerak sekunder syal selama animasi berlangsung.
 
-Setiap karakter diuji pada empat skenario aksi representatif dengan konfigurasi \textit{grid} standar 4 kali 2 yang memuat 8 \textit{frame} animasi dalam satu panggilan API. Untuk kategori tanpa properti, aksi yang diuji meliputi \textit{idle}, \textit{walk}, \textit{jump}, dan \textit{punch}. Untuk kategori bersenjata, aksi yang diuji meliputi \textit{idle}, \textit{walk}, \textit{shoot}, dan \textit{guard}. Rincian komposisi \textit{dataset} uji disajikan pada Tabel~\ref{tab_dataset_uji}.
+Setiap karakter diuji pada tiga skenario aksi dasar yang wajib ada pada gim 2D dengan konfigurasi \textit{grid} standar 4 kali 2 (8 \textit{frame}) dalam satu panggilan API, yakni \textit{walk}, \textit{jump}, dan \textit{attack}. Aksi \textit{attack} disesuaikan dengan konteks masing masing karakter, yaitu \textit{punch} untuk karakter tanpa senjata dan \textit{sword slash} untuk karakter bersenjata. Rincian komposisi \textit{dataset} uji disajikan pada Tabel~\ref{tab_dataset_uji}.
 
 \begin{table}[!t]
 \centering
@@ -170,10 +170,10 @@ Setiap karakter diuji pada empat skenario aksi representatif dengan konfigurasi 
 \setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Kategori Humanoid & Karakter & Aksi & Grid & Total Sheet \\
+Kategori Humanoid & Karakter & Aksi Dasar & Grid & Total Sheet \\
 \midrule
-Tanpa Properti & 2 & \textit{idle, walk, jump, punch} & 4$\times$2 & 8 per model \\
-Dengan Senjata & 2 & \textit{idle, walk, shoot, guard} & 4$\times$2 & 8 per model \\
+Tanpa Senjata & 1 & \textit{walk, jump, punch} & 4$\times$2 & 3 per model \\
+Dengan Senjata & 1 & \textit{walk, jump, sword slash} & 4$\times$2 & 3 per model \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -198,23 +198,24 @@ dengan $N_{\text{usable}}$ menyatakan jumlah \textit{frame} dalam satu \textit{s
 \subsection{Metode Eksperimen}
 \label{subsec_metode_eksperimen}
 
-Eksperimen dilaksanakan mengikuti arsitektur sistem dan alur eksperimen pada Gambar~\ref{fig_experiment_flow}. Pada tahap preparasi masukan, sistem menerima dua masukan paralel berupa citra referensi karakter 2D \textit{pixel art} (kategori \textit{unarmed} dan \textit{armed}) serta \textit{prompting} animasi terstruktur (\textit{structured grid prompt} 4 kali 2). Kedua masukan tersebut digabungkan dalam satu permintaan \textit{cloud API} secara eksklusif pada platform Together AI terhadap lima model generasi citra multimodal dari kelas biaya terendah hingga unggulan sebagaimana tercantum pada Tabel~\ref{tab_model_together}.
+Eksperimen dilaksanakan mengikuti arsitektur sistem dan alur eksperimen pada Gambar~\ref{fig_experiment_flow}. Pada tahap preparasi masukan, sistem menerima dua masukan paralel berupa citra referensi karakter 2D \textit{pixel art} (kategori \textit{unarmed} dan \textit{armed}) serta \textit{prompting} animasi terstruktur (\textit{structured grid prompt} 4 kali 2). Kedua masukan tersebut digabungkan dalam satu permintaan \textit{cloud API} secara eksklusif pada platform Together AI terhadap enam model generasi citra multimodal representatif dari enam penyedia berbeda sebagaimana tercantum pada Tabel~\ref{tab_model_together}.
 
 \begin{table}[!t]
 \centering
-\caption{Daftar Model Cloud Together AI yang Dievaluasi}
+\caption{Daftar Enam Model Cloud Together AI per Provider}
 \label{tab_model_together}
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}llcc@{}}
 \toprule
-Model & Kelas & Biaya / Sheet & Biaya / Frame \\
+Provider & Model & Biaya / Sheet & Biaya / Frame \\
 \midrule
-FLUX.2 Dev & Ekonomis & \$0,015 & \$0,0019 \\
-Seedream 4.0 & Menengah Bawah & \$0,030 & \$0,0038 \\
-Gemini 2.5 Flash & Seimbang & \$0,039 & \$0,0049 \\
-Gemini 3.1 Flash & Tinggi & \$0,047 & \$0,0059 \\
-GPT Image 2 & Unggulan & \$0,053 & \$0,0066 \\
+Black Forest Labs & FLUX.2 Dev & \$0,015 & \$0,0019 \\
+ByteDance & Seedream 4.0 & \$0,030 & \$0,0038 \\
+Wan AI & Wan 2.6 Image & \$0,030 & \$0,0038 \\
+OpenAI & GPT Image 1.5 & \$0,034 & \$0,0043 \\
+Qwen & Qwen Image 2.0 & \$0,035 & \$0,0044 \\
+Google & Gemini 2.5 Flash & \$0,039 & \$0,0049 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -222,7 +223,7 @@ GPT Image 2 & Unggulan & \$0,053 & \$0,0066 \\
 \begin{figure}[!t]
 \centering
 \includegraphics[width=0.84\columnwidth]{figures/fig2_experiment_flow.pdf}
-\caption{Diagram alur eksperimen evaluasi komparatif lima model \textit{cloud} Together AI dan studi ablasi.}
+\caption{Diagram alur eksperimen evaluasi komparatif enam provider model \textit{cloud} Together AI dan studi ablasi.}
 \label{fig_experiment_flow}
 \end{figure}
 
@@ -236,7 +237,7 @@ Selain komparasi utama lintas lima model pada Tabel~\ref{tab_model_together}, di
 \subsection{Evaluasi Biaya dan Kualitas Lintas Model Together AI}
 \label{subsec_eval_lintas_model}
 
-Pengujian awal terkontrol lintas model dilakukan pada karakter humanoid tanpa properti dengan aksi \textit{punch} berformat \textit{grid} 4 kali 2 (8 \textit{frame}) melalui layanan \textit{cloud API} Together AI. Dari lima model yang direncanakan pada Tabel~\ref{tab_model_together}, tiga model kelas ekonomis hingga seimbang telah dievaluasi secara langsung, yaitu FLUX.2 Dev, Seedream 4.0, dan Gemini 2.5 Flash, sedangkan evaluasi penuh untuk Gemini 3.1 Flash dan GPT Image 2 dijadwalkan pada tahap pengujian lanjutan. Hasil pengukuran kuantitatif meliputi $S_{\text{id}}$, $S_{\text{sharp}}$, $S_{\text{temp}}$, jumlah \textit{usable frame} $N_{\text{usable}}$, \textit{latency} API, dan biaya efektif $C_{\text{eff}}$ disajikan pada Tabel~\ref{tab_hasil_model}.
+Pengujian awal terkontrol lintas model dilakukan pada karakter humanoid tanpa properti dengan aksi \textit{punch} berformat \textit{grid} 4 kali 2 (8 \textit{frame}) melalui layanan \textit{cloud API} Together AI. Dari enam provider yang direncanakan pada Tabel~\ref{tab_model_together}, tiga model telah dievaluasi secara langsung, yaitu FLUX.2 Dev, Seedream 4.0, dan Gemini 2.5 Flash, sedangkan evaluasi penuh untuk Wan 2.6 Image, GPT Image 1.5, dan Qwen Image 2.0 dijadwalkan pada tahap pengujian lanjutan. Hasil pengukuran kuantitatif meliputi $S_{\text{id}}$, $S_{\text{sharp}}$, $S_{\text{temp}}$, jumlah \textit{usable frame} $N_{\text{usable}}$, \textit{latency} API, dan biaya efektif $C_{\text{eff}}$ disajikan pada Tabel~\ref{tab_hasil_model}.
 
 \begin{table}[!t]
 \centering
@@ -250,9 +251,10 @@ Model & $S_{\text{id}}$ & $S_{\text{sharp}}$ & $S_{\text{temp}}$ & Usable & Lat.
 \midrule
 FLUX.2 Dev & 0,873 & 0,367 & 0,898 & 5/8 & 13,05 & \$0,0030 \\
 Seedream 4.0 & 0,585 & 0,278 & 0,930 & 6/8 & 30,29 & \$0,0050 \\
+Wan 2.6 Image & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
+GPT Image 1.5 & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
+Qwen Image 2.0 & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
 Gemini 2.5 Flash & 0,918 & 0,249 & 0,972 & 8/8 & 11,29 & \$0,0049 \\
-Gemini 3.1 Flash & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
-GPT Image 2 & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} & \textit{tba} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -317,14 +319,14 @@ Hasil pengujian sementara pada BAB~\ref{sec_eksperimen} memperlihatkan bahwa pem
 
 Temuan kedua menegaskan bahwa kepadatan \textit{grid} dalam satu panggilan API merupakan pengungkit efisiensi biaya yang sangat kuat. Pada Gemini 2.5 Flash, peningkatan jumlah \textit{frame} dari 8 menjadi 12 dan 16 dalam satu lembar berhasil menurunkan biaya efektif hingga 43\%, yakni dari \$0,0049 menjadi \$0,0028 per \textit{usable frame}, dengan tambahan waktu \textit{inference} hanya sekitar 2 hingga 3 detik. Pola ini menunjukkan bahwa kombinasi \textit{cloud inference} satu panggilan dan \textit{local CPU slicing pipeline} mampu menekan biaya produksi aset animasi secara drastis tanpa investasi perangkat keras GPU lokal, sehingga secara nyata mendukung daya saing pengembang gim independen (SDG ke 8) serta demokratisasi inovasi teknologi kreatif (SDG ke 9).
 
-Meskipun demikian, analisis pola kegagalan juga mengungkap dua keterbatasan penting yang masih perlu ditangani pada tahap eksperimen lanjutan. Pertama, pada aksi bersenjata berayunan lebar seperti \textit{sword slash}, efek busur serangan masih berpotensi menembus margin sel tetangga sehingga menurunkan jumlah \textit{usable frame}. Kedua, karena evaluasi penuh untuk Gemini 3.1 Flash, GPT Image 2, kategori karakter bersenjata lintas seluruh lima model, serta ablasi kuantitatif \textit{naive prompt} masih berada pada daftar pengujian lanjutan, kesimpulan komparatif saat ini masih bersifat sementara dan akan diperkuat begitu seluruh matriks eksperimen rampung.
+Meskipun demikian, analisis pola kegagalan juga mengungkap dua keterbatasan penting yang masih perlu ditangani pada tahap eksperimen lanjutan. Pertama, pada aksi bersenjata berayunan lebar seperti \textit{sword slash}, efek busur serangan masih berpotensi menembus margin sel tetangga sehingga menurunkan jumlah \textit{usable frame}. Kedua, karena evaluasi penuh untuk Wan 2.6 Image, GPT Image 1.5, Qwen Image 2.0, kategori karakter bersenjata lintas seluruh enam provider, serta ablasi kuantitatif \textit{local slicing} masih berada pada daftar pengujian lanjutan, kesimpulan komparatif saat ini masih bersifat sementara dan akan diperkuat begitu seluruh matriks eksperimen rampung.
 
 \section{Kesimpulan}
 \label{sec_kesimpulan}
 
 Makalah ini telah menyajikan evaluasi komparatif awal terhadap sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D menggunakan layanan \textit{cloud API} cepat Together AI yang dipadukan dengan \textit{structured grid prompting} dan \textit{local CPU slicing pipeline}. Berdasarkan pengujian terkontrol sementara pada aksi \textit{punch}, Gemini 2.5 Flash menunjukkan keseimbangan terbaik dengan skor identitas 0,918, stabilitas temporal 0,972, tingkat kelayakan 8 dari 8 \textit{frame}, waktu respons tercepat 11,29 detik, dan biaya efektif \$0,0049 per \textit{usable frame}, melampaui Seedream 4.0 baik dari sisi kualitas maupun efisiensi biaya nyata. Sementara itu, FLUX.2 Dev tetap menjadi pilihan paling ekonomis untuk pembuatan draf awal (\$0,0030 per \textit{usable frame}), sedangkan peningkatan kepadatan \textit{grid} hingga 16 \textit{frame} mampu menekan biaya produksi hingga \$0,0028 per \textit{usable frame}.
 
-Pada pengembangan selanjutnya, penelitian ini akan melengkapi seluruh matriks pengujian untuk Gemini 3.1 Flash dan GPT Image 2, memperluas evaluasi rubrik integritas senjata $S_{\text{prop}}$ pada karakter humanoid bersenjata serta karakter tanpa properti kedua, dan menjalankan studi ablasi kuantitatif penuh antara \textit{naive prompt} terhadap \textit{structured grid prompting} guna menghasilkan panduan pemilihan model \textit{cloud} yang komprehensif bagi ekosistem pengembang gim independen.
+Pada pengembangan selanjutnya, penelitian ini akan melengkapi seluruh matriks pengujian untuk Wan 2.6 Image, GPT Image 1.5, dan Qwen Image 2.0, memperluas evaluasi rubrik integritas senjata $S_{\text{prop}}$ pada karakter pendekar bersenjata pedang, dan menjalankan studi ablasi kuantitatif penuh pada \textit{local CPU slicing pipeline} guna menghasilkan panduan pemilihan model \textit{cloud} yang komprehensif bagi ekosistem pengembang gim independen.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
