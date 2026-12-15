@@ -316,28 +316,33 @@ Pertama, Seedream 4.0 (\textit{walk} 0/8 dan \textit{jump} 2/8), Wan 2.6 Image (
 
 Kedua, Qwen Image 2.0 pada aksi \textit{punch} (1/8) menggambar garis panel komik hitam tebal disertai karakter ganda dalam satu sel, sedangkan pada aksi \textit{walk} (8/8) melanggar aturan tanpa bayangan tanah serta mengalami \textit{motion collapse} dengan langkah hampir statis antar \textit{frame}. Ketiga, FLUX.2 Dev menunjukkan konsistensi \textit{grid} yang baik termasuk pada \textit{jump} (8/8), namun memunculkan halusinasi pedang logam pada \textit{walk} \textit{frame} ke 7 dan ke 8 serta distorsi kepalan tangan membesar pada \textit{punch} \textit{frame} ke 3 dan ke 7. Keempat, hanya Gemini 2.5 Flash dan GPT Image 2 yang menjaga identitas wajah, kacamata, proporsi tubuh, isolasi sel, dan keutuhan siklus animasi secara konsisten pada seluruh 24 \textit{frame}.
 
-Sebagai pembanding tambahan terhadap variasi kepadatan \textit{grid} pada model optimal Gemini 2.5 Flash, Tabel~\ref{tab_hasil_aksi} merangkum pengujian lintas ragam aksi dari 8 hingga 16 \textit{frame} dalam satu panggilan API, yang menunjukkan bahwa peningkatan kepadatan \textit{grid} menjadi 12 \textit{frame} (\textit{dash}) dan 16 \textit{frame} (\textit{magic cast}) mampu menekan biaya efektif hingga \$0,0028 per \textit{usable frame} dengan waktu respons tetap di bawah 15 detik.
+Sebagai pengujian lanjutan pada model optimal Gemini 2.5 Flash, dilakukan eksperimen kepadatan \textit{grid} terkontrol dengan membandingkan konfigurasi 8 \textit{frame} (4 kali 2), 12 \textit{frame} (4 kali 3), dan 16 \textit{frame} (4 kali 4) pada karakter \textit{unarmed} untuk seluruh ketiga aksi dasar (\textit{walk}, \textit{jump}, dan \textit{punch}) di bawah tarif tetap \$0,039 per panggilan API (kanvas keluaran tetap 1264 kali 848 piksel). Ringkasan hasil kuantitatif disajikan pada Tabel~\ref{tab_hasil_aksi} dan perbandingan visual aksi \textit{jump} lintas ketiga kepadatan ditunjukkan pada Gambar~\ref{fig_frame_density}.
 
 \begin{table}[!t]
 \centering
-\caption{Kinerja Gemini 2.5 Flash pada Ragam Aksi dan Kepadatan Grid}
+\caption{Evaluasi Terkontrol Kepadatan Grid 8, 12, dan 16 Frame (Gemini 2.5 Flash)}
 \label{tab_hasil_aksi}
 \footnotesize
-\setlength{\tabcolsep}{2.4pt}
-\begin{tabular}{@{}lccccc@{}}
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-Aksi (Frame) & $S_{\text{id}}$ & $S_{\text{temp}}$ & Usable & Lat. (s) & $C_{\text{eff}}$ \\
+Grid & Tinggi/Sel & $S_{\text{id}}$ & $S_{\text{temp}}$ & Usable & Lat. (s) & $C_{\text{eff}}$ \\
 \midrule
-\textit{Idle} (8) & 0,969 & 0,986 & 8/8 & 12,60 & \$0,0049 \\
-\textit{Walk} (8) & 0,913 & 0,989 & 8/8 & 11,47 & \$0,0049 \\
-\textit{Jump} (8) & 0,923 & 0,972 & 8/8 & 12,88 & \$0,0049 \\
-\textit{Punch} (8) & 0,918 & 0,972 & 8/8 & 11,29 & \$0,0049 \\
-\textit{Sword Slash} (8) & 0,891 & 0,952 & 7/8 & 14,03 & \$0,0056 \\
-\textit{Dash} (12) & 0,919 & 0,969 & 12/12 & 12,04 & \$0,0033 \\
-\textit{Magic Cast} (16) & 0,815 & 0,930 & 14/16 & 15,00 & \$0,0028 \\
+4$\times$2 (8f) & $\sim$448 px & 0,918 & 0,978 & 24/24 & 11,88 & \$0,0049 \\
+4$\times$3 (12f) & $\sim$318 px & 0,922 & 0,964 & 36/36 & 12,21 & \$0,0033 \\
+4$\times$4 (16f) & $\sim$244 px & 0,887 & 0,947 & 43/48 & 13,70 & \$0,0027 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig6_frame_density.pdf}
+\caption{Perbandingan visual aksi \textit{jump} pada Gemini 2.5 Flash untuk kepadatan 8 \textit{frame} (8/8), 12 \textit{frame} (12/12), dan 16 \textit{frame} (11/16 dengan kebocoran antarbaris vertikal).}
+\label{fig_frame_density}
+\end{figure}
+
+Tabel~\ref{tab_hasil_aksi} dan Gambar~\ref{fig_frame_density} membuktikan bahwa konfigurasi 12 \textit{frame} (4 kali 3) merupakan titik optimal (\textit{sweet spot}) arsitektur sistem ini. Pada 12 \textit{frame}, seluruh 36 \textit{frame} dari ketiga aksi tetap 100\% layak pakai dengan skor identitas tertinggi ($S_{\text{id}} = 0,922$), animasi lebih halus, \textit{latency} nyaris identik (12,21 detik), serta penghematan biaya 33\% (\$0,0033 per \textit{usable frame}) dibandingkan 8 \textit{frame}. Sebaliknya, pada 16 \textit{frame} (4 kali 4), pembagian kanvas tetap 1264 kali 848 piksel ke dalam empat baris menurunkan tinggi sel efektif hampir separuhnya menjadi sekitar 244 piksel, yang mengurangi ketajaman detail wajah serta memicu kebocoran vertikal antarbaris pada aksi \textit{jump} (11 dari 16 \textit{frame} layak pakai).
 
 \subsection{Evaluasi dan Perbandingan Visual Kategori Armed}
 \label{subsec_eval_armed}
@@ -387,7 +392,7 @@ Hasil pengujian penuh kategori \textit{unarmed} lintas enam provider pada BAB~\r
 
 Temuan metodologis penting juga muncul pada keluaran Qwen Image 2.0 aksi \textit{walk}, yang memperoleh skor stabilitas temporal sangat tinggi ($S_{\text{temp}} = 0,992$) padahal secara visual mengalami \textit{motion collapse} dengan langkah kaki hampir statis. Gejala ini menunjukkan bahwa metrik stabilitas \textit{pivot} otomatis wajib dipadukan dengan evaluasi visual atau metrik amplitudo gerak agar animasi statis tidak salah dinilai sebagai animasi paling stabil.
 
-Dari sisi efisiensi ekonomi bagi pengembang gim independen, total 36 \textit{sprite sheet} (288 \textit{frame}) lintas kategori \textit{unarmed} dan \textit{armed} menegaskan posisi Gemini 2.5 Flash sebagai solusi produksi terbaik dengan tingkat kelayakan gabungan 48 dari 48 \textit{frame} (100\%), waktu respons rata rata 12,29 detik, dan biaya \$0,0049 per \textit{usable frame} tanpa kebutuhan GPU lokal, bahkan turun hingga \$0,0028 per \textit{usable frame} pada \textit{grid} 16 \textit{frame}. Hal ini secara langsung mendukung pengurangan biaya produksi studio kecil (SDG ke 8) serta demokratisasi akses teknologi AI kreatif (SDG ke 9). Menariknya, pada kategori bersenjata, kehadiran properti pedang yang kontras pada citra referensi justru membantu Wan 2.6 Image dan Qwen Image 2.0 menstabilkan tata letak \textit{grid} dibandingkan kategori tanpa senjata, sedangkan Seedream 4.0 tetap mengalami \textit{prop vanishing}. Adapun keterbatasan utama penelitian ini adalah cakupan pengujian masih dibatasi pada satu sudut pandang samping (\textit{side view}) dan evaluasi rubrik properti dilakukan secara visual oleh peneliti.
+Dari sisi efisiensi ekonomi bagi pengembang gim independen, total 36 \textit{sprite sheet} (288 \textit{frame}) lintas kategori \textit{unarmed} dan \textit{armed} menegaskan posisi Gemini 2.5 Flash sebagai solusi produksi terbaik dengan tingkat kelayakan gabungan 48 dari 48 \textit{frame} (100\%), waktu respons rata rata 12,29 detik, dan biaya \$0,0049 per \textit{usable frame} pada \textit{grid} 4 kali 2, yang selanjutnya dapat ditekan 33\% menjadi \$0,0033 per \textit{usable frame} pada \textit{sweet spot} 12 \textit{frame} (4 kali 3) tanpa penurunan kelayakan. Batasan resolusi yang muncul pada 16 \textit{frame} (4 kali 4) bersumber dari anggaran kanvas tetap sekitar 1,07 megapiksel (1264 kali 848 piksel). Peningkatan ketajaman pada 16 \textit{frame} secara teknis dapat ditempuh melalui model beresolusi 2K hingga 4K dengan kenaikan biaya tiga hingga enam kali lipat atau melalui kuantisasi kisi piksel (\textit{pixel grid quantization}) di CPU lokal, namun pendekatan lokal tetap tidak dapat memulihkan kebocoran margin vertikal pada aksi lompatan sehingga 12 \textit{frame} tetap menjadi rekomendasi utama. Hal ini secara langsung mendukung pengurangan biaya produksi studio kecil (SDG ke 8) serta demokratisasi akses teknologi AI kreatif (SDG ke 9). Menariknya, pada kategori bersenjata, kehadiran properti pedang yang kontras pada citra referensi justru membantu Wan 2.6 Image dan Qwen Image 2.0 menstabilkan tata letak \textit{grid} dibandingkan kategori tanpa senjata, sedangkan Seedream 4.0 tetap mengalami \textit{prop vanishing}. Adapun keterbatasan utama penelitian ini adalah cakupan pengujian masih dibatasi pada satu sudut pandang samping (\textit{side view}) dan evaluasi rubrik properti dilakukan secara visual oleh peneliti.
 
 \section{Kesimpulan}
 \label{sec_kesimpulan}
