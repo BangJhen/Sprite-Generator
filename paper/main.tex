@@ -312,11 +312,19 @@ Kedua, pada tahap \textit{2D VFX chaining} berbasis Persamaan~(\ref{eq_vfx_dist}
 
 \section{Analisis Hasil Eksperimen dan Pengujian}
 \label{sec_analisis}
-% TODO: Pembahasan mendalam temuan komparatif, rekomendasi praktis bagi pengembang indie (SDG 8 & 9), serta limitasi.
+
+Hasil pengujian sementara pada BAB~\ref{sec_eksperimen} memperlihatkan bahwa pemilihan model \textit{cloud} untuk sintesis \textit{sprite sheet} \textit{pixel art} tidak dapat didasarkan semata pada tarif nominal per panggilan API. Kasus Seedream 4.0 membuktikan bahwa model berbiaya menengah (\$0,030 per \textit{sheet}) dapat menjadi lebih boros secara efektif (\$0,0050 per \textit{usable frame}) dibandingkan Gemini 2.5 Flash (\$0,0049 per \textit{usable frame}) apabila sebagian \textit{frame} mengalami pergeseran palet atau terpotong batas sel. Selain itu, perbedaan waktu respons antara 11,29 detik pada Gemini 2.5 Flash dan 30,29 detik pada Seedream 4.0 berdampak langsung pada kecepatan iterasi pengembang saat menguji variasi pose.
+
+Temuan kedua menegaskan bahwa kepadatan \textit{grid} dalam satu panggilan API merupakan pengungkit efisiensi biaya yang sangat kuat. Pada Gemini 2.5 Flash, peningkatan jumlah \textit{frame} dari 8 menjadi 12 dan 16 dalam satu lembar berhasil menurunkan biaya efektif hingga 43\%, yakni dari \$0,0049 menjadi \$0,0028 per \textit{usable frame}, dengan tambahan waktu \textit{inference} hanya sekitar 2 hingga 3 detik. Pola ini menunjukkan bahwa kombinasi \textit{cloud inference} satu panggilan dan \textit{local CPU slicing pipeline} mampu menekan biaya produksi aset animasi secara drastis tanpa investasi perangkat keras GPU lokal, sehingga secara nyata mendukung daya saing pengembang gim independen (SDG ke 8) serta demokratisasi inovasi teknologi kreatif (SDG ke 9).
+
+Meskipun demikian, analisis pola kegagalan juga mengungkap dua keterbatasan penting yang masih perlu ditangani pada tahap eksperimen lanjutan. Pertama, pada aksi bersenjata berayunan lebar seperti \textit{sword slash}, efek busur serangan masih berpotensi menembus margin sel tetangga sehingga menurunkan jumlah \textit{usable frame}. Kedua, karena evaluasi penuh untuk Gemini 3.1 Flash, GPT Image 2, kategori karakter bersenjata lintas seluruh lima model, serta ablasi kuantitatif \textit{naive prompt} masih berada pada daftar pengujian lanjutan, kesimpulan komparatif saat ini masih bersifat sementara dan akan diperkuat begitu seluruh matriks eksperimen rampung.
 
 \section{Kesimpulan}
 \label{sec_kesimpulan}
-% TODO: Sintesis temuan utama dan arah penelitian lanjutan.
+
+Makalah ini telah menyajikan evaluasi komparatif awal terhadap sintesis \textit{sprite sheet} \textit{pixel art} humanoid 2D menggunakan layanan \textit{cloud API} cepat Together AI yang dipadukan dengan \textit{structured grid prompting} dan \textit{local CPU slicing pipeline}. Berdasarkan pengujian terkontrol sementara pada aksi \textit{punch}, Gemini 2.5 Flash menunjukkan keseimbangan terbaik dengan skor identitas 0,918, stabilitas temporal 0,972, tingkat kelayakan 8 dari 8 \textit{frame}, waktu respons tercepat 11,29 detik, dan biaya efektif \$0,0049 per \textit{usable frame}, melampaui Seedream 4.0 baik dari sisi kualitas maupun efisiensi biaya nyata. Sementara itu, FLUX.2 Dev tetap menjadi pilihan paling ekonomis untuk pembuatan draf awal (\$0,0030 per \textit{usable frame}), sedangkan peningkatan kepadatan \textit{grid} hingga 16 \textit{frame} mampu menekan biaya produksi hingga \$0,0028 per \textit{usable frame}.
+
+Pada pengembangan selanjutnya, penelitian ini akan melengkapi seluruh matriks pengujian untuk Gemini 3.1 Flash dan GPT Image 2, memperluas evaluasi rubrik integritas senjata $S_{\text{prop}}$ pada karakter humanoid bersenjata serta karakter tanpa properti kedua, dan menjalankan studi ablasi kuantitatif penuh antara \textit{naive prompt} terhadap \textit{structured grid prompting} guna menghasilkan panduan pemilihan model \textit{cloud} yang komprehensif bagi ekosistem pengembang gim independen.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
